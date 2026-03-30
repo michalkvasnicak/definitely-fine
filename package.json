@@ -11,8 +11,8 @@
     "build": "pnpm -r --if-present build",
     "changeset": "changeset",
     "clean": "pnpm -r --if-present clean",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "eslint . --fix",
+    "format:check": "eslint .",
     "lint": "eslint .",
     "lint:packages": "pnpm -r --if-present publint",
     "prepare": "husky",
@@ -23,11 +23,7 @@
     "typecheck": "pnpm -r --if-present typecheck"
   },
   "lint-staged": {
-    "*.{js,mjs,cjs,ts,mts,cts}": [
-      "eslint --fix",
-      "prettier --write"
-    ],
-    "*.{json,md,yaml,yml}": "prettier --write"
+    "*.{js,mjs,cjs,ts,mts,cts}": "eslint --fix"
   },
   "devDependencies": {
     "@changesets/cli": "^2.28.1",
