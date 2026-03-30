@@ -10,7 +10,6 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "changeset": "changeset",
-    "clean": "pnpm -r --if-present clean",
     "format": "eslint . --fix",
     "format:check": "eslint .",
     "lint": "eslint .",
