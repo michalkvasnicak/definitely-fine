@@ -23,6 +23,7 @@
     "*.{js,mjs,cjs,ts,mts,cts}": "eslint --fix"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.7.1",
     "@changesets/cli": "^2.28.1",
     "@commitlint/cli": "^19.8.0",
     "@commitlint/config-conventional": "^19.8.0",

@@ -1,3 +1,4 @@
+import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
@@ -27,9 +28,23 @@ export default defineConfig(
       },
     },
     plugins: {
+      "@eslint-community/eslint-comments": eslintComments,
       prettier: prettierPlugin,
     },
     rules: {
+      "@eslint-community/eslint-comments/require-description": [
+        "error",
+        {
+          ignore: [
+            "eslint",
+            "eslint-enable",
+            "eslint-env",
+            "exported",
+            "global",
+            "globals",
+          ],
+        },
+      ],
       "max-params": ["error", 2],
       "padding-line-between-statements": [
         "error",
@@ -40,6 +55,21 @@ export default defineConfig(
         { blankLine: "always", prev: "*", next: "return" },
       ],
       "prettier/prettier": "error",
+    },
+  },
+  {
+    files: ["**/*.{ts,mts,cts}"],
+    rules: {
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        {
+          minimumDescriptionLength: 10,
+          "ts-check": false,
+          "ts-expect-error": "allow-with-description",
+          "ts-ignore": true,
+          "ts-nocheck": true,
+        },
+      ],
     },
   },
 );
