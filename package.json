@@ -1,6 +1,7 @@
 {
   "name": "definitely-fine-monorepo",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.8.1",
   "engines": {

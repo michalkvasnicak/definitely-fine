@@ -2,6 +2,7 @@
   "name": "@definitely-fine/nextjs",
   "version": "0.0.0",
   "description": "Next.js adapter for definitely-fine.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
