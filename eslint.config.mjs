@@ -29,6 +29,13 @@ export default tseslint.config(
       prettier: prettierPlugin,
     },
     rules: {
+      "max-params": ["error", 2],
+      "padding-line-between-statements": [
+        "error",
+        { blankLine: "always", prev: "*", next: "if" },
+        { blankLine: "always", prev: "if", next: "*" },
+        { blankLine: "always", prev: "*", next: "return" },
+      ],
       "prettier/prettier": "error",
     },
   },
