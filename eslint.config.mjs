@@ -34,6 +34,8 @@ export default tseslint.config(
         "error",
         { blankLine: "always", prev: "*", next: "if" },
         { blankLine: "always", prev: "if", next: "*" },
+        { blankLine: "always", prev: "*", next: ["do", "for", "while"] },
+        { blankLine: "always", prev: ["do", "for", "while"], next: "*" },
         { blankLine: "always", prev: "*", next: "return" },
       ],
       "prettier/prettier": "error",
