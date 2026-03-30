@@ -1,1 +1,1 @@
-TASK: Simplify linting and formatting to use only ESLint with prettier plugin.
+TASK: Remove publint commands from package.json. Publint should be a part of tsdown configuration.
