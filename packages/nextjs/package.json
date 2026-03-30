@@ -17,9 +17,8 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsdown src/index.ts --format esm --dts",
+    "build": "tsdown src/index.ts --format esm --dts --publint",
     "clean": "rm -rf dist",
-    "publint": "publint",
     "typecheck": "tsc --project tsconfig.json --noEmit"
   },
   "engines": {

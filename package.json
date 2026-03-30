@@ -14,7 +14,6 @@
     "format": "eslint . --fix",
     "format:check": "eslint .",
     "lint": "eslint .",
-    "lint:packages": "pnpm -r --if-present publint",
     "prepare": "husky",
     "release:check": "changeset status --verbose",
     "release:publish": "changeset publish",

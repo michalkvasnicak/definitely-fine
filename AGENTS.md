@@ -24,9 +24,8 @@
   - `pnpm lint`
   - `pnpm format:check`
   - `pnpm typecheck`
-  - `pnpm build`
-  - `pnpm test`
-  - `pnpm lint:packages`
+- `pnpm build`
+- `pnpm test`
 
 ## Release And Git Hygiene
 
