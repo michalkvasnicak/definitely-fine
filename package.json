@@ -8,19 +8,38 @@
   },
   "scripts": {
     "build": "pnpm -r --if-present build",
+    "changeset": "changeset",
     "clean": "pnpm -r --if-present clean",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
+    "lint:packages": "pnpm -r --if-present publint",
+    "prepare": "husky",
+    "release:check": "changeset status --verbose",
+    "release:publish": "changeset publish",
+    "release:version": "changeset version",
     "test": "vitest run --passWithNoTests",
     "typecheck": "pnpm -r --if-present typecheck"
   },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,mts,cts}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yaml,yml}": "prettier --write"
+  },
   "devDependencies": {
+    "@changesets/cli": "^2.28.1",
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
     "@eslint/js": "^9.24.0",
     "eslint": "^9.24.0",
     "eslint-plugin-prettier": "^5.2.6",
     "globals": "^16.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
     "prettier": "^3.5.3",
+    "publint": "^0.3.12",
     "tsdown": "^0.10.2",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.29.1",

@@ -18,6 +18,7 @@
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts",
     "clean": "rm -rf dist",
+    "publint": "publint",
     "typecheck": "tsc --project tsconfig.json --noEmit"
   },
   "engines": {
