@@ -10,9 +10,8 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "changeset": "changeset",
-    "format": "eslint . --fix",
-    "format:check": "eslint .",
     "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "prepare": "husky",
     "release:check": "changeset status --verbose",
     "release:publish": "changeset publish",

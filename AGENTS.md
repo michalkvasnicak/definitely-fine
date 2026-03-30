@@ -22,7 +22,7 @@
 - Run repo checks from the workspace root with `pnpm`.
 - Core validation commands are:
   - `pnpm lint`
-  - `pnpm format:check`
+  - `pnpm lint:fix` when you need ESLint autofixes/formatting
   - `pnpm typecheck`
 - `pnpm build`
 - `pnpm test`
