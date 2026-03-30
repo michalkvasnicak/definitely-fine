@@ -9,7 +9,7 @@
 
 - Publishable packages should keep `"license": "MIT"`, `"type": "module"`, ESM export maps, and `dist` as the published output.
 - Package builds use `tsdown` for ESM bundles and declaration output.
-- Package typechecking should stay local to each package via `tsc --project tsconfig.json --noEmit`.
+- Package typechecking should stay local to each package via `tsc --project tsconfig.json`, with `noEmit` inherited from shared tsconfig.
 
 ## Shared Tooling
 
