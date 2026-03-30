@@ -1,1 +1,1 @@
-TASK: Extract repository guardrails into AGENTS.md file
+TASK: Simplify linting and formatting to use only ESLint with prettier plugin.
