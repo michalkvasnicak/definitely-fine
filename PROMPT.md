@@ -1,1 +1,1 @@
-TASK: Remove publint commands from package.json. Publint should be a part of tsdown configuration.
+TASK: Remove clean commands, tsdown cleans dist directory automatically.
