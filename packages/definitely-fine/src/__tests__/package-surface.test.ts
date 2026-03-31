@@ -1,0 +1,111 @@
+import { execFile } from "node:child_process";
+import { rm } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+import { assertType, describe, expect, it } from "vitest";
+
+import {
+  createScenario,
+  type ContractErrorFactoryInput,
+  type ContractFunctionName,
+  type ContractServiceMethodName,
+  type RuntimeOptions,
+  type ScenarioBuilder,
+  type ScenarioOptions,
+  type SerializedScenario,
+} from "../index.js";
+
+type DemoContract = {
+  services: {
+    payments: {
+      authorize(input: { amount: number }): Promise<{ ok: true }>;
+    };
+  };
+  functions: {
+    generateId(prefix: string): string;
+  };
+  errors: {
+    paymentDeclined(input: { reason: string }): Error;
+  };
+};
+
+const execFileAsync = promisify(execFile);
+
+async function buildPackageEntrypoint(): Promise<void> {
+  await execFileAsync("pnpm", ["--filter", "definitely-fine", "build"], {
+    cwd: fileURLToPath(new URL("../../../..", import.meta.url)),
+  });
+}
+
+async function resetBuiltPackageEntrypoint(): Promise<void> {
+  await rm(fileURLToPath(new URL("../../dist", import.meta.url)), {
+    force: true,
+    recursive: true,
+  });
+  await buildPackageEntrypoint();
+}
+
+async function importPackageEntrypoint(): Promise<
+  typeof import("../index.js")
+> {
+  const packageName = "definitely-fine";
+
+  return import(packageName);
+}
+
+describe("package surface", () => {
+  it("smoke imports the package entrypoint", async () => {
+    await resetBuiltPackageEntrypoint();
+
+    const mod = await importPackageEntrypoint();
+
+    expect(Object.keys(mod).sort()).toEqual([
+      "RuntimeConfigurationError",
+      "createRuntime",
+      "createScenario",
+    ]);
+    expect(typeof mod.RuntimeConfigurationError).toBe("function");
+    expect(typeof mod.createScenario).toBe("function");
+    expect(typeof mod.createRuntime).toBe("function");
+
+    const scenario = mod.createScenario<DemoContract>({
+      directory: ".tmp/scenarios",
+    });
+
+    expect(typeof scenario.id).toBe("string");
+    expect(scenario.id).not.toHaveLength(0);
+    expect(typeof scenario.save).toBe("function");
+    expect(typeof scenario.dispose).toBe("function");
+  });
+
+  it("typechecks the exported package surface", () => {
+    assertType<(options: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
+      createScenario<DemoContract>,
+    );
+    assertType<ContractFunctionName<DemoContract>>("generateId");
+    assertType<ContractServiceMethodName<DemoContract, "payments">>(
+      "authorize",
+    );
+    assertType<ContractErrorFactoryInput<DemoContract, "paymentDeclined">>({
+      reason: "blocked",
+    });
+    assertType<SerializedScenario>({
+      id: "scenario-1",
+      version: 1,
+      createdAt: new Date().toISOString(),
+      rules: [],
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      scenarioId: "scenario-1",
+      directory: ".tmp/scenarios",
+      cache: { policy: "cache-forever" },
+      errorFactories: {
+        paymentDeclined: (input) => new Error(input.reason),
+      },
+    });
+
+    // @ts-expect-error: the package entrypoint must reject unknown function names from the contract.
+    assertType<ContractFunctionName<DemoContract>>("missingFunction");
+  });
+});

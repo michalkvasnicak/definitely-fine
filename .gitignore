@@ -11,3 +11,5 @@ coverage/
 .ralph/
 logs/
 PROMPT.md
+.tmp/
+.tmp-*

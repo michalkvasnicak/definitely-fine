@@ -17,6 +17,26 @@
 - Root TypeScript config exists only as a workspace entrypoint (`tsconfig.json` extends `tsconfig.base.json` with empty `files`). Do not add root source inputs there unless the repo gains real root TypeScript sources.
 - Prefer workspace-root commands for verification and release hygiene.
 
+## Coding Standards
+
+- Keep shared reusable type definitions in a sibling `types.ts` file next to the runtime file that uses them, and re-export them from the package entrypoint when they are part of the public surface.
+- Keep function argument option types in the same file as the function that accepts them instead of moving those option shapes into `types.ts`.
+- Prefix intentionally unused variables, parameters, caught errors, and destructured array entries with `_` so they remain lint-clean.
+- Do not add `void _unused;` or similar statements for `_`-prefixed bindings; the `_` prefix is the supported way to mark intentional non-use.
+- Do not use `as SomeType` assertions in TypeScript. Prefer type guards or other narrowing patterns, and only allow an assertion behind a documented `eslint-disable` comment when it is truly unavoidable.
+- Keep function definitions to at most 3 parameters.
+- Keep non-`types.ts` files at 500 lines or fewer.
+- Prefer named top-level function declarations over top-level arrow-function assignments unless an arrow is required by the surrounding API shape.
+- Add TSDoc commentaries to public API functions, and include at least one example usage block in each commentary so generated docs stay useful. Internal-only functions do not need TSDoc.
+- Do not restate parameter types inside TSDoc comments; rely on the TypeScript signature for type information.
+
+## Vitest Type Tests
+
+- Keep tests in a `__tests__` directory that is a sibling of the code under test, while retaining the standard `.test.ts` suffix.
+- For exported type-surface coverage, use Vitest `assertType()` in a normal `*.test.ts` file so the checks run under the existing workspace test command.
+- Use descriptive `@ts-expect-error` comments for negative type assertions when needed; `@ts-ignore` and `@ts-nocheck` remain disallowed.
+- Keep type tests focused on public contracts and import paths rather than internal implementation details so they can be reused across packages.
+
 ## Verification
 
 - Run repo checks from the workspace root with `pnpm`.

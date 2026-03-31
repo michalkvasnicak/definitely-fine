@@ -5,11 +5,46 @@ import globals from "globals";
 import prettierPlugin from "eslint-plugin-prettier";
 import tseslint from "typescript-eslint";
 
+const UNUSED_VARS_RULE = [
+  "error",
+  {
+    argsIgnorePattern: "^_",
+    caughtErrorsIgnorePattern: "^_",
+    destructuredArrayIgnorePattern: "^_",
+    varsIgnorePattern: "^_",
+  },
+];
+
+const SHARED_RESTRICTED_SYNTAX_RULE = [
+  "error",
+  {
+    selector:
+      "UnaryExpression[operator='void'][argument.type='Identifier'][argument.name=/^_/]",
+    message:
+      "Do not use `void _unused;`. Prefix unused bindings with `_` and leave them unused.",
+  },
+];
+
+const TYPESCRIPT_RESTRICTED_SYNTAX_RULE = [
+  ...SHARED_RESTRICTED_SYNTAX_RULE,
+  {
+    selector: "TSAsExpression",
+    message:
+      "Do not use `as SomeType` assertions. Refactor to a type guard or add a documented eslint-disable when unavoidable.",
+  },
+  {
+    selector:
+      ":matches(Program > VariableDeclaration > VariableDeclarator, ExportNamedDeclaration > VariableDeclaration > VariableDeclarator)[init.type='ArrowFunctionExpression']",
+    message:
+      "Prefer named function declarations over top-level arrow functions unless a top-level arrow is necessary.",
+  },
+];
+
 export default defineConfig(
   {
     ignores: [
       "coverage/**",
-      "dist/**",
+      "**/dist/**",
       "node_modules/**",
       ".changeset/**",
       ".husky/**",
@@ -32,6 +67,8 @@ export default defineConfig(
       prettier: prettierPlugin,
     },
     rules: {
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": UNUSED_VARS_RULE,
       "@eslint-community/eslint-comments/require-description": [
         "error",
         {
@@ -45,7 +82,16 @@ export default defineConfig(
           ],
         },
       ],
-      "max-params": ["error", 2],
+      "no-restricted-syntax": SHARED_RESTRICTED_SYNTAX_RULE,
+      "max-lines": [
+        "error",
+        {
+          max: 500,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
+      "max-params": ["error", 3],
       "padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: "*", next: "if" },
@@ -60,6 +106,7 @@ export default defineConfig(
   {
     files: ["**/*.{ts,mts,cts}"],
     rules: {
+      "no-restricted-syntax": TYPESCRIPT_RESTRICTED_SYNTAX_RULE,
       "@typescript-eslint/ban-ts-comment": [
         "error",
         {
@@ -70,6 +117,12 @@ export default defineConfig(
           "ts-nocheck": true,
         },
       ],
+    },
+  },
+  {
+    files: ["**/types.ts"],
+    rules: {
+      "max-lines": "off",
     },
   },
 );
