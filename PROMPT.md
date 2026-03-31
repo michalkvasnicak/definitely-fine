@@ -1,1 +1,0 @@
-TASK: Remove clean commands, tsdown cleans dist directory automatically.
