@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { assertType, describe, expect, it } from "vitest";
 
 import {
+  createFileScenarioAdapter,
   createRuntime,
   createScenario,
   type ContractErrorFactoryInput,
@@ -12,7 +13,9 @@ import {
   type ContractServiceMethodName,
   type ContractServiceMethodReturnValue,
   type ContractServiceName,
+  type FileScenarioAdapterOptions,
   type RuntimeOptions,
+  type ScenarioAdapter,
   type ScenarioBuilder,
   type ScenarioOptions,
   type SerializedAction,
@@ -34,6 +37,14 @@ type DemoContract = {
   errors: {
     paymentDeclined(input: { reason: string }): Error;
   };
+};
+
+const demoAdapter: ScenarioAdapter = {
+  async deleteScenario(_scenarioId: string): Promise<void> {},
+  loadScenario(_scenarioId: string) {
+    return undefined;
+  },
+  async saveScenario(_scenario: SerializedScenario): Promise<void> {},
 };
 
 describe("core public types", () => {
@@ -102,8 +113,12 @@ describe("core public types", () => {
   });
 
   it("exports stable placeholder api names", () => {
+    expect(typeof createFileScenarioAdapter).toBe("function");
     expect(typeof createScenario).toBe("function");
     expect(typeof createRuntime).toBe("function");
+    assertType<(options: FileScenarioAdapterOptions) => ScenarioAdapter>(
+      createFileScenarioAdapter,
+    );
     assertType<(options: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
       createScenario<DemoContract>,
     );
@@ -115,6 +130,22 @@ describe("core public types", () => {
       errorFactories: {
         paymentDeclined: (input) => new Error(input.reason),
       },
+    });
+    assertType<ScenarioOptions>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+    });
+    assertType<ScenarioOptions>({ adapter: demoAdapter });
+    assertType<FileScenarioAdapterOptions>({ directory: ".tmp/scenarios" });
+    assertType<FileScenarioAdapterOptions>({});
+    assertType<RuntimeOptions<DemoContract>>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
     });
   });
 
@@ -188,9 +219,27 @@ describe("core public types", () => {
       readFile(new URL("../types.ts", import.meta.url), "utf8"),
     ]);
 
-    expect(indexSource).toContain("export type ScenarioOptions = {");
+    expect(indexSource).toContain("export type ScenarioOptions =");
     expect(indexSource).toContain("export type RuntimeOptions<");
-    expect(typesSource).not.toContain("export type ScenarioOptions = {");
+    expect(typesSource).not.toContain("export type ScenarioOptions =");
     expect(typesSource).not.toContain("export type RuntimeOptions<");
+  });
+
+  it("documents the adapter-backed storage flow on the public surface", async () => {
+    const [indexSource, fileAdapterSource, typesSource] = await Promise.all([
+      readFile(new URL("../index.ts", import.meta.url), "utf8"),
+      readFile(new URL("../file-scenario-adapter.ts", import.meta.url), "utf8"),
+      readFile(new URL("../types.ts", import.meta.url), "utf8"),
+    ]);
+
+    expect(indexSource).toContain("adapter: createFileScenarioAdapter({})");
+    expect(indexSource).toContain("adapter: customAdapter");
+    expect(fileAdapterSource).toContain(
+      'createFileScenarioAdapter({ directory: ".definitely-fine" })',
+    );
+    expect(fileAdapterSource).toContain(".cache/definitely-fine/scenarios");
+    expect(typesSource).toContain(
+      "Adapter contract for loading, saving, and deleting persisted scenarios.",
+    );
   });
 });

@@ -13,3 +13,4 @@ logs/
 PROMPT.md
 .tmp/
 .tmp-*
+.worktrees/

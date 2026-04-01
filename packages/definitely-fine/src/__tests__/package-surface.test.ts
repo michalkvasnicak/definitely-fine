@@ -1,19 +1,33 @@
 import { execFile } from "node:child_process";
-import { rm } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { assertType, describe, expect, it } from "vitest";
 
 import {
+  createFileScenarioAdapter,
   createScenario,
   getRuntimeScenarioId,
   runWithRuntimeScenarioContext,
   type ContractErrorFactoryInput,
   type ContractFunctionName,
   type ContractServiceMethodName,
+  type FileScenarioAdapterOptions,
   type RuntimeOptions,
   type RuntimeScenarioContext,
+  type ScenarioAdapter,
   type ScenarioBuilder,
   type ScenarioOptions,
   type SerializedScenario,
@@ -34,6 +48,15 @@ type DemoContract = {
 };
 
 const execFileAsync = promisify(execFile);
+const packageRootDirectory = fileURLToPath(new URL("../..", import.meta.url));
+
+const demoAdapter: ScenarioAdapter = {
+  async deleteScenario(_scenarioId: string): Promise<void> {},
+  loadScenario(_scenarioId: string) {
+    return undefined;
+  },
+  async saveScenario(_scenario: SerializedScenario): Promise<void> {},
+};
 
 async function buildPackageEntrypoint(): Promise<void> {
   await execFileAsync("pnpm", ["--filter", "definitely-fine", "build"], {
@@ -65,16 +88,26 @@ describe("package surface", () => {
 
     expect(Object.keys(mod).sort()).toEqual([
       "RuntimeConfigurationError",
+      "createFileScenarioAdapter",
       "createRuntime",
       "createScenario",
       "getRuntimeScenarioId",
       "runWithRuntimeScenarioContext",
     ]);
     expect(typeof mod.RuntimeConfigurationError).toBe("function");
+    expect(typeof mod.createFileScenarioAdapter).toBe("function");
     expect(typeof mod.createScenario).toBe("function");
     expect(typeof mod.createRuntime).toBe("function");
     expect(typeof mod.getRuntimeScenarioId).toBe("function");
     expect(typeof mod.runWithRuntimeScenarioContext).toBe("function");
+
+    const adapter = mod.createFileScenarioAdapter({
+      directory: ".tmp/scenarios",
+    });
+
+    expect(typeof adapter.loadScenario).toBe("function");
+    expect(typeof adapter.saveScenario).toBe("function");
+    expect(typeof adapter.deleteScenario).toBe("function");
 
     const activeScenarioId = await mod.runWithRuntimeScenarioContext(
       { scenarioId: "built-package-scenario" },
@@ -98,7 +131,102 @@ describe("package surface", () => {
     expect(typeof scenario.dispose).toBe("function");
   });
 
+  it("runs custom adapter save, load, and delete end to end through the built package", async () => {
+    await resetBuiltPackageEntrypoint();
+
+    const mod = await importPackageEntrypoint();
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-package-surface-custom-adapter-"),
+    );
+    let persistedScenario: SerializedScenario | undefined;
+    const saveCalls: string[] = [];
+    const loadCalls: string[] = [];
+    const deleteCalls: string[] = [];
+    const adapter: ScenarioAdapter = {
+      async deleteScenario(scenarioId: string): Promise<void> {
+        deleteCalls.push(scenarioId);
+
+        if (persistedScenario?.id === scenarioId) {
+          persistedScenario = undefined;
+        }
+      },
+      loadScenario(scenarioId: string) {
+        loadCalls.push(scenarioId);
+
+        if (persistedScenario?.id !== scenarioId) {
+          return undefined;
+        }
+
+        return persistedScenario;
+      },
+      async saveScenario(scenario: SerializedScenario): Promise<void> {
+        saveCalls.push(scenario.id);
+        persistedScenario = scenario;
+      },
+    };
+
+    try {
+      const scenario = mod.createScenario<DemoContract>({ adapter, directory });
+
+      scenario.fn("generateId").onCall(1).returns("generated-from-adapter");
+      await scenario.save();
+
+      expect(saveCalls).toEqual([scenario.id]);
+      expect(await readdir(directory)).toEqual([]);
+
+      const runtime = mod.createRuntime<DemoContract>({
+        scenarioId: scenario.id,
+        adapter,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let generateIdCalls = 0;
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        (prefix: string) => {
+          generateIdCalls += 1;
+
+          return `${prefix}-${generateIdCalls}`;
+        },
+      );
+
+      expect(wrappedGenerateId("order")).toBe("generated-from-adapter");
+      expect(wrappedGenerateId("order")).toBe("order-1");
+      expect(loadCalls).toEqual([scenario.id]);
+      expect(generateIdCalls).toBe(1);
+
+      await scenario.dispose();
+
+      expect(deleteCalls).toEqual([scenario.id]);
+      expect(await readdir(directory)).toEqual([]);
+
+      const runtimeAfterDispose = mod.createRuntime<DemoContract>({
+        scenarioId: scenario.id,
+        adapter,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+
+      const wrappedGenerateIdAfterDispose =
+        runtimeAfterDispose.wrapSyncFunction("generateId", (prefix: string) => {
+          generateIdCalls += 1;
+
+          return `${prefix}-${generateIdCalls}`;
+        });
+
+      expect(wrappedGenerateIdAfterDispose("order")).toBe("order-2");
+      expect(loadCalls).toEqual([scenario.id, scenario.id]);
+      expect(generateIdCalls).toBe(2);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
   it("typechecks the exported package surface", () => {
+    assertType<(options: FileScenarioAdapterOptions) => ScenarioAdapter>(
+      createFileScenarioAdapter,
+    );
     assertType<(options: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
       createScenario<DemoContract>,
     );
@@ -140,8 +268,167 @@ describe("package surface", () => {
       directory: ".tmp/scenarios",
       cache: { policy: "cache-forever" },
     });
+    assertType<ScenarioOptions>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+    });
+    assertType<ScenarioOptions>({
+      adapter: demoAdapter,
+    });
+    assertType<FileScenarioAdapterOptions>({
+      directory: ".tmp/scenarios",
+    });
+    assertType<FileScenarioAdapterOptions>({});
+    assertType<RuntimeOptions<DemoContract>>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
 
     // @ts-expect-error: the package entrypoint must reject unknown function names from the contract.
     assertType<ContractFunctionName<DemoContract>>("missingFunction");
+
+    // @ts-expect-error: Step 1 still requires a directory for scenario persistence.
+    assertType<ScenarioOptions>({});
+
+    // @ts-expect-error: Step 1 still requires a directory for runtime loading.
+    assertType<RuntimeOptions<DemoContract>>({
+      cache: { policy: "cache-forever" },
+    });
+  });
+
+  it("supports default file adapter inference through a symlinked built package install", async () => {
+    await resetBuiltPackageEntrypoint();
+
+    const rootDirectory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-package-surface-symlink-"),
+    );
+    const installedPackageRoot = join(
+      rootDirectory,
+      "node_modules",
+      "definitely-fine",
+    );
+    const scenario: SerializedScenario = {
+      id: "symlinked-built-package-scenario",
+      version: 1,
+      createdAt: new Date("2026-04-01T00:00:00.000Z").toISOString(),
+      rules: [],
+    };
+    const scenarioFilePath = join(
+      realpathSync(rootDirectory),
+      "node_modules",
+      ".cache",
+      "definitely-fine",
+      "scenarios",
+      `${scenario.id}.json`,
+    );
+
+    try {
+      await mkdir(dirname(installedPackageRoot), { recursive: true });
+      await symlink(packageRootDirectory, installedPackageRoot);
+
+      await execFileAsync(
+        "node",
+        [
+          "--input-type=module",
+          "-e",
+          `const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); const adapter = mod.createFileScenarioAdapter({}); const scenario = { id: process.env.DF_SCENARIO_ID, version: 1, createdAt: "2026-04-01T00:00:00.000Z", rules: [] }; if (adapter.describeScenarioLocation?.(scenario.id) !== process.env.DF_EXPECTED_SCENARIO_FILE) { throw new Error(\`Unexpected scenario location: \${adapter.describeScenarioLocation?.(scenario.id)}\`); } await adapter.saveScenario(scenario);`,
+        ],
+        {
+          cwd: rootDirectory,
+          env: {
+            ...process.env,
+            DF_ENTRYPOINT_SPECIFIER: join(
+              installedPackageRoot,
+              "dist",
+              "index.js",
+            ),
+            DF_EXPECTED_SCENARIO_FILE: scenarioFilePath,
+            DF_SCENARIO_ID: scenario.id,
+          },
+        },
+      );
+      await expect(readFile(scenarioFilePath, "utf8")).resolves.toBe(
+        JSON.stringify(scenario, null, 2),
+      );
+    } finally {
+      await rm(rootDirectory, { force: true, recursive: true });
+    }
+  });
+
+  it("fails fast for direct built entrypoint imports without node_modules ancestry", async () => {
+    await resetBuiltPackageEntrypoint();
+
+    const directEntrypointPath = join(packageRootDirectory, "dist", "index.js");
+
+    await expect(
+      execFileAsync(
+        "node",
+        [
+          "--input-type=module",
+          "-e",
+          "const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); mod.createFileScenarioAdapter({});",
+        ],
+        {
+          cwd: fileURLToPath(new URL("../../../..", import.meta.url)),
+          env: {
+            ...process.env,
+            DF_ENTRYPOINT_SPECIFIER: directEntrypointPath,
+          },
+        },
+      ),
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining(
+        `Could not infer the default file scenario adapter directory from ${realpathSync(directEntrypointPath)}. Provide an explicit directory instead.`,
+      ),
+    });
+  });
+
+  it("fails fast for copied built entrypoint imports outside an installed package path", async () => {
+    await resetBuiltPackageEntrypoint();
+
+    const rootDirectory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-package-surface-copied-dist-"),
+    );
+    const copiedPackageRoot = join(rootDirectory, "copied-definitely-fine");
+    const copiedEntrypointPath = join(copiedPackageRoot, "dist", "index.js");
+
+    try {
+      await cp(
+        join(packageRootDirectory, "dist"),
+        join(copiedPackageRoot, "dist"),
+        {
+          recursive: true,
+        },
+      );
+
+      await expect(
+        execFileAsync(
+          "node",
+          [
+            "--input-type=module",
+            "-e",
+            "const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); mod.createFileScenarioAdapter({});",
+          ],
+          {
+            cwd: fileURLToPath(new URL("../../../..", import.meta.url)),
+            env: {
+              ...process.env,
+              DF_ENTRYPOINT_SPECIFIER: copiedEntrypointPath,
+            },
+          },
+        ),
+      ).rejects.toMatchObject({
+        stderr: expect.stringContaining(
+          `Could not infer the default file scenario adapter directory from ${realpathSync(copiedEntrypointPath)}. Provide an explicit directory instead.`,
+        ),
+      });
+    } finally {
+      await rm(rootDirectory, { force: true, recursive: true });
+    }
   });
 });

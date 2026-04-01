@@ -1,13 +1,14 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   createRuntime,
   createScenario,
   runWithRuntimeScenarioContext,
+  type SerializedScenario,
 } from "../index.js";
 
 type DemoContract = {
@@ -46,6 +47,154 @@ class MathService {
 }
 
 describe("runtime integration", () => {
+  it("saves, loads, and disposes a default file-backed scenario end to end", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+
+    try {
+      const scenario = createScenario<DemoContract>({ directory });
+
+      scenario.fn("generateId").onCall(1).returns("generated-from-file");
+
+      await scenario.save();
+      await access(join(directory, `${scenario.id}.json`));
+
+      const runtime = createRuntime<DemoContract>({
+        scenarioId: scenario.id,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let generateIdCalls = 0;
+
+      function generateId(prefix: string): string {
+        generateIdCalls += 1;
+
+        return `${prefix}-${generateIdCalls}`;
+      }
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
+      );
+
+      expect(wrappedGenerateId("order")).toBe("generated-from-file");
+      expect(wrappedGenerateId("order")).toBe("order-1");
+      expect(generateIdCalls).toBe(1);
+
+      await scenario.dispose();
+      await expect(
+        access(join(directory, `${scenario.id}.json`)),
+      ).rejects.toThrow();
+
+      const runtimeAfterDispose = createRuntime<DemoContract>({
+        scenarioId: scenario.id,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+
+      const wrappedGenerateIdAfterDispose =
+        runtimeAfterDispose.wrapSyncFunction("generateId", generateId);
+
+      expect(wrappedGenerateIdAfterDispose("order")).toBe("order-2");
+      expect(generateIdCalls).toBe(2);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("saves, loads, and disposes an explicit custom adapter end to end", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+    let persistedScenario: SerializedScenario | undefined;
+    const adapter = {
+      deleteScenario: vi.fn(async (scenarioId: string): Promise<void> => {
+        if (persistedScenario?.id === scenarioId) {
+          persistedScenario = undefined;
+        }
+      }),
+      loadScenario: vi.fn((scenarioId: string) => {
+        if (persistedScenario?.id !== scenarioId) {
+          return undefined;
+        }
+
+        return persistedScenario;
+      }),
+      saveScenario: vi.fn(async (scenario): Promise<void> => {
+        persistedScenario = scenario;
+      }),
+    };
+
+    try {
+      const scenario = createScenario<DemoContract>({ adapter, directory });
+
+      scenario.fn("generateId").onCall(1).returns("generated-from-adapter");
+
+      await scenario.save();
+      expect(adapter.saveScenario).toHaveBeenCalledOnce();
+      expect(adapter.saveScenario).toHaveBeenCalledWith({
+        id: scenario.id,
+        version: 1,
+        createdAt: expect.any(String),
+        rules: [
+          {
+            target: { kind: "function", function: "generateId" },
+            callNumber: 1,
+            action: { kind: "return", value: "generated-from-adapter" },
+          },
+        ],
+      });
+      expect(await readdir(directory)).toEqual([]);
+
+      const runtime = createRuntime<DemoContract>({
+        scenarioId: scenario.id,
+        adapter,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let generateIdCalls = 0;
+
+      function generateId(prefix: string): string {
+        generateIdCalls += 1;
+
+        return `${prefix}-${generateIdCalls}`;
+      }
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
+      );
+
+      expect(wrappedGenerateId("order")).toBe("generated-from-adapter");
+      expect(wrappedGenerateId("order")).toBe("order-1");
+      expect(generateIdCalls).toBe(1);
+      expect(adapter.loadScenario).toHaveBeenCalledOnce();
+
+      await scenario.dispose();
+
+      expect(adapter.deleteScenario).toHaveBeenCalledOnce();
+      expect(adapter.deleteScenario).toHaveBeenCalledWith(scenario.id);
+      expect(await readdir(directory)).toEqual([]);
+
+      const runtimeAfterDispose = createRuntime<DemoContract>({
+        scenarioId: scenario.id,
+        adapter,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+
+      const wrappedGenerateIdAfterDispose =
+        runtimeAfterDispose.wrapSyncFunction("generateId", generateId);
+
+      expect(wrappedGenerateIdAfterDispose("order")).toBe("order-2");
+      expect(generateIdCalls).toBe(2);
+      expect(adapter.loadScenario).toHaveBeenCalledTimes(2);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
   it("keeps repeated alternating ambient scenario ids stable across reused runtime wrappers without cache bleed", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),

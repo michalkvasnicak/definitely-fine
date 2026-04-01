@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type {
   ErrorFactoryRegistry,
   RuntimeCacheOptions,
+  ScenarioAdapter,
   SerializedRule,
   SerializedScenario,
   SerializedTarget,
@@ -11,7 +11,7 @@ import type {
 } from "./types.js";
 
 type RuntimeLoadOptions<TContract extends SutContract> = {
-  directory: string;
+  adapter: ScenarioAdapter;
   cache: RuntimeCacheOptions;
   errorFactories?: ErrorFactoryRegistry<TContract>;
 };
@@ -123,40 +123,13 @@ function validatePersistedScenario(
   return value;
 }
 
-function loadPersistedScenario(
-  directory: string,
+function describeScenarioLocation(
+  adapter: ScenarioAdapter,
   scenarioId: string,
-): SerializedScenario | undefined {
-  const scenarioFilePath = getScenarioFilePath(directory, scenarioId);
-
-  let serializedScenarioText: string;
-
-  try {
-    serializedScenarioText = readFileSync(scenarioFilePath, "utf8");
-  } catch (error) {
-    if (isRecord(error) && "code" in error && error.code === "ENOENT") {
-      return undefined;
-    }
-
-    throw error;
-  }
-
-  try {
-    return validatePersistedScenario(
-      JSON.parse(serializedScenarioText),
-      scenarioId,
-      scenarioFilePath,
-    );
-  } catch (error) {
-    if (error instanceof ScenarioSerializationError) {
-      throw error;
-    }
-
-    throw new ScenarioSerializationError(
-      `Invalid persisted scenario data in ${scenarioFilePath}.`,
-      { cause: error },
-    );
-  }
+): string {
+  return (
+    adapter.describeScenarioLocation?.(scenarioId) ?? `scenario ${scenarioId}`
+  );
 }
 
 function allowsOmittedFactoryInput(factory: { length: number }): boolean {
@@ -231,8 +204,19 @@ export function createRuntimeScenarioLoader<TContract extends SutContract>(
       return cacheEntry.scenario;
     }
 
-    const scenarioFilePath = getScenarioFilePath(options.directory, scenarioId);
-    const scenario = loadPersistedScenario(options.directory, scenarioId);
+    const scenarioFilePath = describeScenarioLocation(
+      options.adapter,
+      scenarioId,
+    );
+    const loadedScenario = options.adapter.loadScenario(scenarioId);
+    const scenario =
+      loadedScenario === undefined
+        ? undefined
+        : validatePersistedScenario(
+            loadedScenario,
+            scenarioId,
+            scenarioFilePath,
+          );
 
     validatePersistedFactoryRuleInputs(
       scenario,
