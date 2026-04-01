@@ -181,6 +181,10 @@ export type RuntimeCacheOptions =
   | { policy: "cache-forever" }
   | { policy: "ttl"; ttlMs: number };
 
+export type RuntimeScenarioContext = {
+  scenarioId?: string;
+};
+
 export type ErrorFactoryRegistry<TContract extends SutContract> = Partial<{
   [TFactoryName in ContractErrorFactoryName<TContract>]: ContractErrorFactory<
     TContract,

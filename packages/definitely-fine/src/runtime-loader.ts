@@ -11,7 +11,6 @@ import type {
 } from "./types.js";
 
 type RuntimeLoadOptions<TContract extends SutContract> = {
-  scenarioId: string;
   directory: string;
   cache: RuntimeCacheOptions;
   errorFactories?: ErrorFactoryRegistry<TContract>;
@@ -216,22 +215,24 @@ function isRuntimeScenarioCacheFresh(
 
 export function createRuntimeScenarioLoader<TContract extends SutContract>(
   options: RuntimeLoadOptions<TContract>,
-): () => SerializedScenario | undefined {
-  let cacheEntry: RuntimeScenarioCacheEntry | undefined;
+): (scenarioId: string | undefined) => SerializedScenario | undefined {
+  const cacheEntries = new Map<string, RuntimeScenarioCacheEntry>();
 
-  return function loadRuntimeScenario(): SerializedScenario | undefined {
+  return function loadRuntimeScenario(
+    scenarioId: string | undefined,
+  ): SerializedScenario | undefined {
+    if (!scenarioId) {
+      return undefined;
+    }
+
+    const cacheEntry = cacheEntries.get(scenarioId);
+
     if (cacheEntry && isRuntimeScenarioCacheFresh(cacheEntry, options.cache)) {
       return cacheEntry.scenario;
     }
 
-    const scenarioFilePath = getScenarioFilePath(
-      options.directory,
-      options.scenarioId,
-    );
-    const scenario = loadPersistedScenario(
-      options.directory,
-      options.scenarioId,
-    );
+    const scenarioFilePath = getScenarioFilePath(options.directory, scenarioId);
+    const scenario = loadPersistedScenario(options.directory, scenarioId);
 
     validatePersistedFactoryRuleInputs(
       scenario,
@@ -239,7 +240,7 @@ export function createRuntimeScenarioLoader<TContract extends SutContract>(
       scenarioFilePath,
     );
 
-    cacheEntry = { loadedAt: Date.now(), scenario };
+    cacheEntries.set(scenarioId, { loadedAt: Date.now(), scenario });
 
     return scenario;
   };

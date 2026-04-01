@@ -12,9 +12,11 @@ import type {
 
 type WrappedFunctionOptions = {
   counterScope: RuntimeTargetCounterScope;
-  scenarioId: string;
   target: SerializedTarget;
-  loadRuntimeScenario: () => SerializedScenario | undefined;
+  resolveScenarioId: () => string | undefined;
+  loadRuntimeScenario: (
+    scenarioId: string | undefined,
+  ) => SerializedScenario | undefined;
   createFactoryError: (factoryName: string, input: unknown) => Error;
 };
 
@@ -27,25 +29,32 @@ export function createRuntimeWrappedFunction<
     wrappedOptions: WrappedFunctionOptions,
   ) => TFunction;
   counterScope: RuntimeTargetCounterScope;
-  scenarioId: string;
   target: SerializedTarget;
+  hasStaticScenarioId: boolean;
+  resolveScenarioId: () => string | undefined;
   createFactoryError: (factoryName: string, input: unknown) => Error;
-  loadRuntimeScenario: (() => SerializedScenario | undefined) | undefined;
+  loadRuntimeScenario:
+    | ((scenarioId: string | undefined) => SerializedScenario | undefined)
+    | undefined;
 }): TFunction {
-  const scenario = options.loadRuntimeScenario?.();
+  const scenarioId = options.resolveScenarioId();
+  const scenario = options.loadRuntimeScenario?.(scenarioId);
+
+  if (!options.loadRuntimeScenario) {
+    return options.implementation;
+  }
 
   if (
-    !scenario ||
-    !options.loadRuntimeScenario ||
-    !hasScenarioRuleForTarget(scenario, options.target)
+    options.hasStaticScenarioId &&
+    (!scenario || !hasScenarioRuleForTarget(scenario, options.target))
   ) {
     return options.implementation;
   }
 
   return options.createWrapper(options.implementation, {
     counterScope: options.counterScope,
-    scenarioId: options.scenarioId,
     target: options.target,
+    resolveScenarioId: options.resolveScenarioId,
     createFactoryError: options.createFactoryError,
     loadRuntimeScenario: options.loadRuntimeScenario,
   });
@@ -57,12 +66,18 @@ export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const scenario = options.loadRuntimeScenario();
+      const scenarioId = options.resolveScenarioId();
+
+      if (!scenarioId) {
+        return Reflect.apply(target, thisArg, args);
+      }
+
+      const scenario = options.loadRuntimeScenario(scenarioId);
 
       if (scenario && hasScenarioRuleForTarget(scenario, options.target)) {
         const match = resolveRuntimeRuleMatch({
           counterScope: options.counterScope,
-          scenarioId: options.scenarioId,
+          scenarioId,
           scenario,
           target: options.target,
         });
@@ -94,12 +109,18 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const scenario = options.loadRuntimeScenario();
+      const scenarioId = options.resolveScenarioId();
+
+      if (!scenarioId) {
+        return Reflect.apply(target, thisArg, args);
+      }
+
+      const scenario = options.loadRuntimeScenario(scenarioId);
 
       if (scenario && hasScenarioRuleForTarget(scenario, options.target)) {
         const match = resolveRuntimeRuleMatch({
           counterScope: options.counterScope,
-          scenarioId: options.scenarioId,
+          scenarioId,
           scenario,
           target: options.target,
         });
@@ -140,15 +161,18 @@ export function createWrappedService<
     wrappedOptions: WrappedFunctionOptions,
   ) => TFunction;
   counterScope: RuntimeTargetCounterScope;
-  scenarioId: string;
   service: string;
+  hasStaticScenarioId: boolean;
+  resolveScenarioId: () => string | undefined;
   createFactoryError: (factoryName: string, input: unknown) => Error;
-  loadRuntimeScenario: (() => SerializedScenario | undefined) | undefined;
+  loadRuntimeScenario:
+    | ((scenarioId: string | undefined) => SerializedScenario | undefined)
+    | undefined;
 }): TService {
   const loadRuntimeScenario = options.loadRuntimeScenario;
-  const scenario = loadRuntimeScenario?.();
+  const scenario = loadRuntimeScenario?.(options.resolveScenarioId());
 
-  if (!scenario || !loadRuntimeScenario) {
+  if (!loadRuntimeScenario || (options.hasStaticScenarioId && !scenario)) {
     return options.implementation;
   }
 
@@ -168,7 +192,13 @@ export function createWrappedService<
         service: options.service,
       };
 
-      if (!hasScenarioRuleForTarget(loadRuntimeScenario(), targetRule)) {
+      if (
+        options.hasStaticScenarioId &&
+        !hasScenarioRuleForTarget(
+          loadRuntimeScenario(options.resolveScenarioId()),
+          targetRule,
+        )
+      ) {
         return value;
       }
 
@@ -182,7 +212,8 @@ export function createWrappedService<
         implementation: value.bind(options.implementation),
         createWrapper: options.createWrapper,
         counterScope: options.counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId: options.hasStaticScenarioId,
+        resolveScenarioId: options.resolveScenarioId,
         target: targetRule,
         createFactoryError: options.createFactoryError,
         loadRuntimeScenario,

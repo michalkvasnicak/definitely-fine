@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 import { assertType, describe, expect, it } from "vitest";
 
-import { createRuntime, createScenario } from "../index.js";
+import {
+  createRuntime,
+  createScenario,
+  runWithRuntimeScenarioContext,
+} from "../index.js";
 import { type DemoContract } from "./runtime-wrap-service.fixtures.js";
 
 describe("runtime service wrappers", () => {
@@ -123,6 +127,66 @@ describe("runtime service wrappers", () => {
         ok: true,
       });
       expect(authorizeCalls).toBe(1);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("restores the outer ambient scenario after an inner async scope rejects for a reused targeted sync service wrapper", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+
+    try {
+      const firstScenario = createScenario<DemoContract>({ directory });
+      const secondScenario = createScenario<DemoContract>({ directory });
+
+      firstScenario.service("math").method("double").onCall(1).returns(101);
+      firstScenario.service("math").method("double").onCall(2).returns(303);
+      secondScenario.service("math").method("double").onCall(1).returns(202);
+      await firstScenario.save();
+      await secondScenario.save();
+
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let doubleCalls = 0;
+
+      function double(input: { value: number }): number {
+        doubleCalls += 1;
+
+        return input.value * 2;
+      }
+
+      const wrappedDouble = runtime.wrapSyncServiceMethod(
+        "math",
+        "double",
+        double,
+      );
+
+      await runWithRuntimeScenarioContext(
+        { scenarioId: firstScenario.id },
+        async () => {
+          await Promise.resolve();
+
+          expect(wrappedDouble({ value: 2 })).toBe(101);
+          await expect(
+            runWithRuntimeScenarioContext(
+              { scenarioId: secondScenario.id },
+              async () => {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+
+                expect(wrappedDouble({ value: 2 })).toBe(202);
+                throw new Error("inner-scope-failure");
+              },
+            ),
+          ).rejects.toThrow("inner-scope-failure");
+          expect(wrappedDouble({ value: 2 })).toBe(303);
+        },
+      );
+      expect(wrappedDouble({ value: 2 })).toBe(4);
+      expect(doubleCalls).toBe(1);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }

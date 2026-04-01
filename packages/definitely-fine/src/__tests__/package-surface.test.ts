@@ -7,10 +7,13 @@ import { assertType, describe, expect, it } from "vitest";
 
 import {
   createScenario,
+  getRuntimeScenarioId,
+  runWithRuntimeScenarioContext,
   type ContractErrorFactoryInput,
   type ContractFunctionName,
   type ContractServiceMethodName,
   type RuntimeOptions,
+  type RuntimeScenarioContext,
   type ScenarioBuilder,
   type ScenarioOptions,
   type SerializedScenario,
@@ -64,10 +67,26 @@ describe("package surface", () => {
       "RuntimeConfigurationError",
       "createRuntime",
       "createScenario",
+      "getRuntimeScenarioId",
+      "runWithRuntimeScenarioContext",
     ]);
     expect(typeof mod.RuntimeConfigurationError).toBe("function");
     expect(typeof mod.createScenario).toBe("function");
     expect(typeof mod.createRuntime).toBe("function");
+    expect(typeof mod.getRuntimeScenarioId).toBe("function");
+    expect(typeof mod.runWithRuntimeScenarioContext).toBe("function");
+
+    const activeScenarioId = await mod.runWithRuntimeScenarioContext(
+      { scenarioId: "built-package-scenario" },
+      async () => {
+        await Promise.resolve();
+
+        return mod.getRuntimeScenarioId();
+      },
+    );
+
+    expect(activeScenarioId).toBe("built-package-scenario");
+    expect(mod.getRuntimeScenarioId()).toBeUndefined();
 
     const scenario = mod.createScenario<DemoContract>({
       directory: ".tmp/scenarios",
@@ -82,6 +101,19 @@ describe("package surface", () => {
   it("typechecks the exported package surface", () => {
     assertType<(options: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
       createScenario<DemoContract>,
+    );
+    assertType<RuntimeScenarioContext>({ scenarioId: "scenario-1" });
+    assertType<RuntimeScenarioContext>({});
+    assertType<string | undefined>(getRuntimeScenarioId());
+    assertType<string>(
+      runWithRuntimeScenarioContext({ scenarioId: "scenario-1" }, () => {
+        return "inside-scope";
+      }),
+    );
+    assertType<Promise<string>>(
+      runWithRuntimeScenarioContext({ scenarioId: "scenario-1" }, async () => {
+        return "inside-async-scope";
+      }),
     );
     assertType<ContractFunctionName<DemoContract>>("generateId");
     assertType<ContractServiceMethodName<DemoContract, "payments">>(
@@ -103,6 +135,10 @@ describe("package surface", () => {
       errorFactories: {
         paymentDeclined: (input) => new Error(input.reason),
       },
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      directory: ".tmp/scenarios",
+      cache: { policy: "cache-forever" },
     });
 
     // @ts-expect-error: the package entrypoint must reject unknown function names from the contract.

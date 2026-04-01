@@ -1,6 +1,12 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
+export {
+  getRuntimeScenarioId,
+  runWithRuntimeScenarioContext,
+} from "./runtime-scenario-context.js";
+
+import { getRuntimeScenarioId } from "./runtime-scenario-context.js";
 import { createRuntimeTargetCounterScope } from "./runtime-matcher.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
 import {
@@ -56,6 +62,7 @@ export type {
   FunctionContracts,
   Runtime,
   RuntimeCacheOptions,
+  RuntimeScenarioContext,
   ScenarioActionBuilder,
   ScenarioBuilder,
   ScenarioFunctionRuleBuilder,
@@ -77,7 +84,7 @@ export type ScenarioOptions = {
 
 export type RuntimeOptions<TContract extends SutContract> = {
   enabled?: boolean;
-  scenarioId: string;
+  scenarioId?: string;
   directory: string;
   cache: RuntimeCacheOptions;
   errorFactories?: ErrorFactoryRegistry<TContract>;
@@ -333,7 +340,6 @@ export function createScenario<TContract extends SutContract>(
  * import { createRuntime } from "definitely-fine";
  *
  * const runtime = createRuntime({
- *   scenarioId: "scenario-123",
  *   directory: ".definitely-fine",
  *   cache: { policy: "cache-forever" },
  *   errorFactories: {},
@@ -345,14 +351,26 @@ export function createScenario<TContract extends SutContract>(
 export function createRuntime<TContract extends SutContract>(
   options: RuntimeOptions<TContract>,
 ): Runtime<TContract> {
+  const hasStaticScenarioId = options.scenarioId !== undefined;
   const counterScope = createRuntimeTargetCounterScope();
   const createFactoryError = createFactoryErrorResolver(options.errorFactories);
+  const resolveScenarioId = (): string | undefined => {
+    return options.scenarioId ?? getRuntimeScenarioId();
+  };
   const loadRuntimeScenario =
     options.enabled === false
       ? undefined
-      : createRuntimeScenarioLoader(options);
+      : createRuntimeScenarioLoader({
+          cache: options.cache,
+          directory: options.directory,
+          ...(options.errorFactories === undefined
+            ? {}
+            : { errorFactories: options.errorFactories }),
+        });
 
-  loadRuntimeScenario?.();
+  if (hasStaticScenarioId) {
+    loadRuntimeScenario?.(options.scenarioId);
+  }
 
   return {
     wrapSyncFunction<TFunctionName extends ContractFunctionName<TContract>>(
@@ -364,7 +382,8 @@ export function createRuntime<TContract extends SutContract>(
         createWrapper: createWrappedSyncFunction,
         createFactoryError,
         counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId,
+        resolveScenarioId,
         loadRuntimeScenario,
         target: { kind: "function", function: name },
       });
@@ -378,7 +397,8 @@ export function createRuntime<TContract extends SutContract>(
         createWrapper: createWrappedAsyncFunction,
         createFactoryError,
         counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId,
+        resolveScenarioId,
         loadRuntimeScenario,
         target: { kind: "function", function: name },
       });
@@ -400,7 +420,8 @@ export function createRuntime<TContract extends SutContract>(
         createWrapper: createWrappedSyncFunction,
         createFactoryError,
         counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId,
+        resolveScenarioId,
         loadRuntimeScenario,
         target: { kind: "service-method", method, service },
       });
@@ -422,7 +443,8 @@ export function createRuntime<TContract extends SutContract>(
         createWrapper: createWrappedAsyncFunction,
         createFactoryError,
         counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId,
+        resolveScenarioId,
         loadRuntimeScenario,
         target: { kind: "service-method", method, service },
       });
@@ -436,7 +458,8 @@ export function createRuntime<TContract extends SutContract>(
         createWrapper: createWrappedSyncFunction,
         createFactoryError,
         counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId,
+        resolveScenarioId,
         service,
         loadRuntimeScenario,
       });
@@ -450,7 +473,8 @@ export function createRuntime<TContract extends SutContract>(
         createWrapper: createWrappedAsyncFunction,
         createFactoryError,
         counterScope,
-        scenarioId: options.scenarioId,
+        hasStaticScenarioId,
+        resolveScenarioId,
         service,
         loadRuntimeScenario,
       });

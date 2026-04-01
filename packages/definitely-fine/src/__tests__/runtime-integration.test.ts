@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 
 import { describe, expect, it } from "vitest";
 
-import { createRuntime, createScenario } from "../index.js";
+import {
+  createRuntime,
+  createScenario,
+  runWithRuntimeScenarioContext,
+} from "../index.js";
 
 type DemoContract = {
   services: {
@@ -42,6 +46,188 @@ class MathService {
 }
 
 describe("runtime integration", () => {
+  it("keeps repeated alternating ambient scenario ids stable across reused runtime wrappers without cache bleed", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+
+    try {
+      const firstScenario = createScenario<DemoContract>({ directory });
+      const secondScenario = createScenario<DemoContract>({ directory });
+
+      firstScenario.fn("generateId").onCall(1).returns("generated-a-1");
+      firstScenario.fn("generateId").onCall(2).returns("generated-a-2");
+      firstScenario
+        .service("payments")
+        .method("authorize")
+        .onCall(1)
+        .throwsMessage("declined-a-1");
+      firstScenario
+        .service("payments")
+        .method("authorize")
+        .onCall(2)
+        .throwsMessage("declined-a-2");
+      firstScenario.service("math").method("double").onCall(1).returns(11);
+      firstScenario.service("math").method("double").onCall(2).returns(33);
+      secondScenario.fn("generateId").onCall(1).returns("generated-b-1");
+      secondScenario.fn("generateId").onCall(2).returns("generated-b-2");
+      secondScenario
+        .service("payments")
+        .method("authorize")
+        .onCall(1)
+        .throwsMessage("declined-b-1");
+      secondScenario
+        .service("payments")
+        .method("authorize")
+        .onCall(2)
+        .throwsMessage("declined-b-2");
+      secondScenario.service("math").method("double").onCall(1).returns(22);
+      secondScenario.service("math").method("double").onCall(2).returns(44);
+      await firstScenario.save();
+      await secondScenario.save();
+
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let generateIdCalls = 0;
+      let authorizeCalls = 0;
+
+      function generateId(prefix: string): string {
+        generateIdCalls += 1;
+
+        return `${prefix}-${generateIdCalls}`;
+      }
+
+      async function authorize(_input: {
+        amount: number;
+      }): Promise<{ ok: true }> {
+        authorizeCalls += 1;
+
+        return { ok: true };
+      }
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
+      );
+      const wrappedAuthorize = runtime.wrapAsyncServiceMethod(
+        "payments",
+        "authorize",
+        authorize,
+      );
+      const wrappedMath = runtime.wrapSyncService("math", new MathService());
+
+      await runWithRuntimeScenarioContext(
+        { scenarioId: firstScenario.id },
+        async () => {
+          await Promise.resolve();
+
+          expect(wrappedGenerateId("order")).toBe("generated-a-1");
+          await expect(wrappedAuthorize({ amount: 10 })).rejects.toThrow(
+            "declined-a-1",
+          );
+          expect(wrappedMath.double({ value: 2 })).toBe(11);
+        },
+      );
+      await runWithRuntimeScenarioContext(
+        { scenarioId: secondScenario.id },
+        async () => {
+          await Promise.resolve();
+
+          expect(wrappedGenerateId("order")).toBe("generated-b-1");
+          await expect(wrappedAuthorize({ amount: 10 })).rejects.toThrow(
+            "declined-b-1",
+          );
+          expect(wrappedMath.double({ value: 2 })).toBe(22);
+        },
+      );
+      await runWithRuntimeScenarioContext(
+        { scenarioId: firstScenario.id },
+        async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+
+          expect(wrappedGenerateId("order")).toBe("generated-a-2");
+          await expect(wrappedAuthorize({ amount: 10 })).rejects.toThrow(
+            "declined-a-2",
+          );
+          expect(wrappedMath.double({ value: 2 })).toBe(33);
+        },
+      );
+      await runWithRuntimeScenarioContext(
+        { scenarioId: secondScenario.id },
+        async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+
+          expect(wrappedGenerateId("order")).toBe("generated-b-2");
+          await expect(wrappedAuthorize({ amount: 10 })).rejects.toThrow(
+            "declined-b-2",
+          );
+          expect(wrappedMath.double({ value: 2 })).toBe(44);
+        },
+      );
+      expect(wrappedGenerateId("order")).toBe("order-1");
+      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
+        ok: true,
+      });
+      expect(wrappedMath.double({ value: 2 })).toBe(4);
+      expect(generateIdCalls).toBe(1);
+      expect(authorizeCalls).toBe(1);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("keeps explicit runtime scenario ids ahead of conflicting ambient context", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+
+    try {
+      const explicitScenario = createScenario<DemoContract>({ directory });
+      const ambientScenario = createScenario<DemoContract>({ directory });
+
+      explicitScenario.fn("generateId").onCall(1).returns("explicit-generate");
+      explicitScenario.service("math").method("double").onCall(1).returns(77);
+      ambientScenario.fn("generateId").onCall(1).returns("ambient-generate");
+      ambientScenario.service("math").method("double").onCall(1).returns(88);
+      await explicitScenario.save();
+      await ambientScenario.save();
+
+      const runtime = createRuntime<DemoContract>({
+        scenarioId: explicitScenario.id,
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let generateIdCalls = 0;
+
+      function generateId(prefix: string): string {
+        generateIdCalls += 1;
+
+        return `${prefix}-${generateIdCalls}`;
+      }
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
+      );
+      const wrappedMath = runtime.wrapSyncService("math", new MathService());
+
+      await runWithRuntimeScenarioContext(
+        { scenarioId: ambientScenario.id },
+        async () => {
+          await Promise.resolve();
+
+          expect(wrappedGenerateId("order")).toBe("explicit-generate");
+          expect(wrappedMath.double({ value: 2 })).toBe(77);
+        },
+      );
+      expect(generateIdCalls).toBe(0);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
   it("executes saved scenarios end to end across function, method, and whole-service wrappers", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),

@@ -8,6 +8,7 @@ import {
   createRuntime,
   createScenario,
   RuntimeConfigurationError,
+  runWithRuntimeScenarioContext,
 } from "../index.js";
 
 type DemoContract = {
@@ -405,6 +406,86 @@ describe("runtime function wrappers", () => {
       expect(firstCall).not.toBeInstanceOf(Promise);
       expect(firstCall).toBe("generated-sync-1");
       expect(wrappedGenerateId("order")).toBe("order-Promise.resolve-marker");
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("follows repeated alternating ambient scenario ids on one reused wrapped function and clears no-context state afterward", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+
+    try {
+      const firstScenario = createScenario<DemoContract>({ directory });
+      const secondScenario = createScenario<DemoContract>({ directory });
+
+      firstScenario.fn("generateId").onCall(1).returns("generated-a-1");
+      firstScenario.fn("generateId").onCall(2).returns("generated-a-2");
+      secondScenario.fn("generateId").onCall(1).returns("generated-b-1");
+      secondScenario.fn("generateId").onCall(2).returns("generated-b-2");
+      await firstScenario.save();
+      await secondScenario.save();
+
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let invocationCount = 0;
+
+      function generateId(prefix: string): string {
+        invocationCount += 1;
+
+        return `${prefix}-${invocationCount}`;
+      }
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
+      );
+
+      expect(
+        await runWithRuntimeScenarioContext(
+          { scenarioId: firstScenario.id },
+          async () => {
+            await Promise.resolve();
+
+            return wrappedGenerateId("order");
+          },
+        ),
+      ).toBe("generated-a-1");
+      expect(
+        await runWithRuntimeScenarioContext(
+          { scenarioId: secondScenario.id },
+          async () => {
+            await Promise.resolve();
+
+            return wrappedGenerateId("order");
+          },
+        ),
+      ).toBe("generated-b-1");
+      expect(
+        await runWithRuntimeScenarioContext(
+          { scenarioId: firstScenario.id },
+          async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            return wrappedGenerateId("order");
+          },
+        ),
+      ).toBe("generated-a-2");
+      expect(
+        await runWithRuntimeScenarioContext(
+          { scenarioId: secondScenario.id },
+          async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            return wrappedGenerateId("order");
+          },
+        ),
+      ).toBe("generated-b-2");
+      expect(wrappedGenerateId("order")).toBe("order-1");
+      expect(invocationCount).toBe(1);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }

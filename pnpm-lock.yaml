@@ -59,7 +59,11 @@ importers:
 
   packages/definitely-fine: {}
 
-  packages/nextjs: {}
+  packages/nextjs:
+    dependencies:
+      definitely-fine:
+        specifier: workspace:*
+        version: link:../definitely-fine
 
 packages:
 

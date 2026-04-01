@@ -8,6 +8,7 @@ import {
   createRuntime,
   createScenario,
   RuntimeConfigurationError,
+  runWithRuntimeScenarioContext,
 } from "../index.js";
 import {
   demoErrorFactories,
@@ -195,6 +196,78 @@ describe("runtime service wrappers async behavior", () => {
       expect(firstCall).toBeInstanceOf(Promise);
       await expect(firstCall).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(0);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("resolves ambient scenario ids per reused async whole-service invocation", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "definitely-fine-scenario-"),
+    );
+
+    try {
+      const firstScenario = createScenario<DemoContract>({ directory });
+      const secondScenario = createScenario<DemoContract>({ directory });
+
+      firstScenario
+        .service("payments")
+        .method("authorize")
+        .onCall(1)
+        .throwsMessage("blocked-a");
+      secondScenario
+        .service("payments")
+        .method("authorize")
+        .onCall(1)
+        .throwsMessage("blocked-b");
+      await firstScenario.save();
+      await secondScenario.save();
+
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+      let authorizeCalls = 0;
+
+      const payments = {
+        authorize: async (_input: {
+          amount: number;
+        }): Promise<{ ok: true }> => {
+          authorizeCalls += 1;
+
+          return { ok: true };
+        },
+        refund: async (_input: { id: string }): Promise<{ refunded: true }> => {
+          return { refunded: true };
+        },
+      };
+
+      const wrappedPayments = runtime.wrapAsyncService("payments", payments);
+
+      await expect(
+        runWithRuntimeScenarioContext(
+          { scenarioId: firstScenario.id },
+          async () => {
+            await Promise.resolve();
+
+            return wrappedPayments.authorize({ amount: 10 });
+          },
+        ),
+      ).rejects.toThrow("blocked-a");
+      await expect(
+        runWithRuntimeScenarioContext(
+          { scenarioId: secondScenario.id },
+          async () => {
+            await Promise.resolve();
+
+            return wrappedPayments.authorize({ amount: 10 });
+          },
+        ),
+      ).rejects.toThrow("blocked-b");
+      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
+        ok: true,
+      });
+      expect(authorizeCalls).toBe(1);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
