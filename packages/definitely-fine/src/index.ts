@@ -1,4 +1,3 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 export {
@@ -7,12 +6,12 @@ export {
 } from "./runtime-scenario-context.js";
 
 import { getRuntimeScenarioId } from "./runtime-scenario-context.js";
+import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
+import { createFileScenarioAdapter } from "./file-scenario-adapter.js";
 import { createRuntimeTargetCounterScope } from "./runtime-matcher.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
-import {
-  createRuntimeScenarioLoader,
-  getScenarioFilePath,
-} from "./runtime-loader.js";
+import { createFactoryErrorResolver } from "./runtime-factory-errors.js";
+import { createRuntimeScenarioLoader } from "./runtime-loader.js";
 import {
   createRuntimeWrappedFunction,
   createWrappedAsyncFunction,
@@ -32,6 +31,7 @@ import type {
   ErrorFactoryRegistry,
   Runtime,
   RuntimeCacheOptions,
+  ScenarioAdapter,
   ScenarioActionBuilder,
   ScenarioBuilder,
   ScenarioFunctionRuleBuilder,
@@ -62,6 +62,7 @@ export type {
   FunctionContracts,
   Runtime,
   RuntimeCacheOptions,
+  ScenarioAdapter,
   RuntimeScenarioContext,
   ScenarioActionBuilder,
   ScenarioBuilder,
@@ -78,64 +79,79 @@ export type {
   UnknownFunction,
 } from "./types.js";
 
-export type ScenarioOptions = {
-  directory: string;
-};
+export type ScenarioOptions =
+  | {
+      directory: string;
+      adapter?: ScenarioAdapter;
+    }
+  | {
+      adapter: ScenarioAdapter;
+      directory?: string;
+    };
 
-export type RuntimeOptions<TContract extends SutContract> = {
+type RuntimeOptionsBase<TContract extends SutContract> = {
   enabled?: boolean;
   scenarioId?: string;
-  directory: string;
   cache: RuntimeCacheOptions;
   errorFactories?: ErrorFactoryRegistry<TContract>;
 };
+
+export type RuntimeOptions<TContract extends SutContract> =
+  RuntimeOptionsBase<TContract> &
+    (
+      | {
+          directory: string;
+          adapter?: ScenarioAdapter;
+        }
+      | {
+          adapter: ScenarioAdapter;
+          directory?: string;
+        }
+    );
 
 type ScenarioBuilderContext<TContract extends SutContract> = {
   rules: SerializedRule[];
   scenario: ScenarioBuilder<TContract> | undefined;
 };
 
-function hasRuntimeFactory<TContract extends SutContract>(
-  errorFactories: ErrorFactoryRegistry<TContract>,
-  factoryName: string,
-): factoryName is ContractErrorFactoryName<TContract> {
-  return factoryName in errorFactories;
-}
-
-function createFactoryErrorResolver<TContract extends SutContract>(
-  errorFactories: ErrorFactoryRegistry<TContract> | undefined,
-): (factoryName: string, input: unknown) => Error {
-  return function createFactoryError(
-    factoryName: string,
-    input: unknown,
-  ): Error {
-    if (!errorFactories || !hasRuntimeFactory(errorFactories, factoryName)) {
-      throw new RuntimeConfigurationError(
-        `No runtime error factory registered for "${factoryName}".`,
-      );
-    }
-
-    const factory = errorFactories[factoryName];
-
-    if (typeof factory !== "function") {
-      throw new RuntimeConfigurationError(
-        `No runtime error factory registered for "${factoryName}".`,
-      );
-    }
-
-    return Reflect.apply(factory, undefined, [input]);
-  };
-}
-
 async function saveSerializedScenario(
   options: ScenarioOptions,
   scenario: SerializedScenario,
 ): Promise<void> {
-  await mkdir(options.directory, { recursive: true });
-  await writeFile(
-    getScenarioFilePath(options.directory, scenario.id),
-    JSON.stringify(scenario, null, 2),
-  );
+  const storageSelection = resolveScenarioStorageSelection(options);
+
+  if (storageSelection.kind === "missing") {
+    throw new RuntimeConfigurationError(
+      "A scenario directory or scenario adapter is required.",
+    );
+  }
+
+  const adapter =
+    storageSelection.kind === "adapter"
+      ? storageSelection.adapter
+      : createFileScenarioAdapter({ directory: storageSelection.directory });
+
+  await adapter.saveScenario(scenario);
+}
+
+async function deleteSerializedScenario(
+  options: ScenarioOptions,
+  scenarioId: string,
+): Promise<void> {
+  const storageSelection = resolveScenarioStorageSelection(options);
+
+  if (storageSelection.kind === "missing") {
+    throw new RuntimeConfigurationError(
+      "A scenario directory or scenario adapter is required.",
+    );
+  }
+
+  const adapter =
+    storageSelection.kind === "adapter"
+      ? storageSelection.adapter
+      : createFileScenarioAdapter({ directory: storageSelection.directory });
+
+  await adapter.deleteScenario(scenarioId);
 }
 
 function isSameSerializedTarget(
@@ -283,6 +299,7 @@ function createScenarioFunctionRuleBuilder<
 
 /**
  * Creates a scenario builder that records interception rules and persists them as JSON.
+ * @public
  *
  * @example
  * ```ts
@@ -325,7 +342,7 @@ export function createScenario<TContract extends SutContract>(
       });
     },
     async dispose(): Promise<void> {
-      await rm(getScenarioFilePath(options.directory, id), { force: true });
+      await deleteSerializedScenario(options, id);
     },
   };
 
@@ -334,6 +351,7 @@ export function createScenario<TContract extends SutContract>(
 
 /**
  * Creates a runtime that loads a persisted scenario and wraps implementations.
+ * @public
  *
  * @example
  * ```ts
@@ -351,6 +369,19 @@ export function createScenario<TContract extends SutContract>(
 export function createRuntime<TContract extends SutContract>(
   options: RuntimeOptions<TContract>,
 ): Runtime<TContract> {
+  const storageSelection = resolveScenarioStorageSelection(options);
+
+  if (storageSelection.kind === "missing") {
+    throw new RuntimeConfigurationError(
+      "A runtime directory or scenario adapter is required.",
+    );
+  }
+
+  const adapter =
+    storageSelection.kind === "adapter"
+      ? storageSelection.adapter
+      : createFileScenarioAdapter({ directory: storageSelection.directory });
+
   const hasStaticScenarioId = options.scenarioId !== undefined;
   const counterScope = createRuntimeTargetCounterScope();
   const createFactoryError = createFactoryErrorResolver(options.errorFactories);
@@ -361,8 +392,8 @@ export function createRuntime<TContract extends SutContract>(
     options.enabled === false
       ? undefined
       : createRuntimeScenarioLoader({
+          adapter,
           cache: options.cache,
-          directory: options.directory,
           ...(options.errorFactories === undefined
             ? {}
             : { errorFactories: options.errorFactories }),

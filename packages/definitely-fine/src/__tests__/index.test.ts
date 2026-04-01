@@ -13,6 +13,7 @@ import {
   type ContractServiceMethodReturnValue,
   type ContractServiceName,
   type RuntimeOptions,
+  type ScenarioAdapter,
   type ScenarioBuilder,
   type ScenarioOptions,
   type SerializedAction,
@@ -34,6 +35,14 @@ type DemoContract = {
   errors: {
     paymentDeclined(input: { reason: string }): Error;
   };
+};
+
+const demoAdapter: ScenarioAdapter = {
+  async deleteScenario(_scenarioId: string): Promise<void> {},
+  loadScenario(_scenarioId: string) {
+    return undefined;
+  },
+  async saveScenario(_scenario: SerializedScenario): Promise<void> {},
 };
 
 describe("core public types", () => {
@@ -116,6 +125,20 @@ describe("core public types", () => {
         paymentDeclined: (input) => new Error(input.reason),
       },
     });
+    assertType<ScenarioOptions>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+    });
+    assertType<ScenarioOptions>({ adapter: demoAdapter });
+    assertType<RuntimeOptions<DemoContract>>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
   });
 
   it("creates a synchronous scenario builder with a stable id", () => {
@@ -188,9 +211,9 @@ describe("core public types", () => {
       readFile(new URL("../types.ts", import.meta.url), "utf8"),
     ]);
 
-    expect(indexSource).toContain("export type ScenarioOptions = {");
+    expect(indexSource).toContain("export type ScenarioOptions =");
     expect(indexSource).toContain("export type RuntimeOptions<");
-    expect(typesSource).not.toContain("export type ScenarioOptions = {");
+    expect(typesSource).not.toContain("export type ScenarioOptions =");
     expect(typesSource).not.toContain("export type RuntimeOptions<");
   });
 });

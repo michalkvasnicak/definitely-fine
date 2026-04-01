@@ -2,6 +2,7 @@ import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
+import jsdoc from "eslint-plugin-jsdoc";
 import prettierPlugin from "eslint-plugin-prettier";
 import tseslint from "typescript-eslint";
 
@@ -27,11 +28,6 @@ const SHARED_RESTRICTED_SYNTAX_RULE = [
 
 const TYPESCRIPT_RESTRICTED_SYNTAX_RULE = [
   ...SHARED_RESTRICTED_SYNTAX_RULE,
-  {
-    selector: "TSAsExpression",
-    message:
-      "Do not use `as SomeType` assertions. Refactor to a type guard or add a documented eslint-disable when unavoidable.",
-  },
   {
     selector:
       ":matches(Program > VariableDeclaration > VariableDeclarator, ExportNamedDeclaration > VariableDeclaration > VariableDeclarator)[init.type='ArrowFunctionExpression']",
@@ -64,6 +60,7 @@ export default defineConfig(
     },
     plugins: {
       "@eslint-community/eslint-comments": eslintComments,
+      jsdoc,
       prettier: prettierPlugin,
     },
     rules: {
@@ -105,8 +102,19 @@ export default defineConfig(
   },
   {
     files: ["**/*.{ts,mts,cts}"],
+    settings: {
+      jsdoc: {
+        mode: "typescript",
+      },
+    },
     rules: {
       "no-restricted-syntax": TYPESCRIPT_RESTRICTED_SYNTAX_RULE,
+      "@typescript-eslint/consistent-type-assertions": [
+        "error",
+        {
+          assertionStyle: "never",
+        },
+      ],
       "@typescript-eslint/ban-ts-comment": [
         "error",
         {
@@ -115,6 +123,61 @@ export default defineConfig(
           "ts-expect-error": "allow-with-description",
           "ts-ignore": true,
           "ts-nocheck": true,
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/*/src/index.{ts,mts,cts}"],
+    rules: {
+      "jsdoc/require-jsdoc": [
+        "error",
+        {
+          publicOnly: {
+            ancestorsOnly: true,
+            cjs: false,
+            esm: true,
+            window: false,
+          },
+        },
+      ],
+      "jsdoc/require-description": [
+        "error",
+        {
+          contexts: [
+            "ExportNamedDeclaration > FunctionDeclaration",
+            "ExportDefaultDeclaration > FunctionDeclaration",
+          ],
+        },
+      ],
+      "jsdoc/check-access": "error",
+      "jsdoc/no-restricted-syntax": [
+        "error",
+        {
+          contexts: [
+            {
+              comment: "JsdocBlock:not(*:has(JsdocTag[tag=/public|internal/]))",
+              context:
+                "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+              message:
+                "Exported entrypoint API docs must include exactly one of @public or @internal.",
+            },
+            {
+              comment:
+                "JsdocBlock:has(JsdocTag[tag=public]):has(JsdocTag[tag=internal])",
+              context:
+                "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+              message:
+                "Exported entrypoint API docs must include exactly one of @public or @internal.",
+            },
+            {
+              comment: "JsdocBlock:has(JsdocTag[tag=/^(param|arg|argument)$/])",
+              context:
+                "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+              message:
+                "Exported entrypoint API docs must not use @param-style tags.",
+            },
+          ],
         },
       ],
     },

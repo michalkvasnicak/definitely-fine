@@ -177,6 +177,13 @@ export type SerializedScenario = {
   rules: SerializedRule[];
 };
 
+export type ScenarioAdapter = {
+  saveScenario(scenario: SerializedScenario): Promise<void>;
+  loadScenario(scenarioId: string): SerializedScenario | undefined;
+  deleteScenario(scenarioId: string): Promise<void>;
+  describeScenarioLocation?(scenarioId: string): string;
+};
+
 export type RuntimeCacheOptions =
   | { policy: "cache-forever" }
   | { policy: "ttl"; ttlMs: number };

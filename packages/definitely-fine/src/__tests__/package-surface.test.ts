@@ -14,6 +14,7 @@ import {
   type ContractServiceMethodName,
   type RuntimeOptions,
   type RuntimeScenarioContext,
+  type ScenarioAdapter,
   type ScenarioBuilder,
   type ScenarioOptions,
   type SerializedScenario,
@@ -34,6 +35,14 @@ type DemoContract = {
 };
 
 const execFileAsync = promisify(execFile);
+
+const demoAdapter: ScenarioAdapter = {
+  async deleteScenario(_scenarioId: string): Promise<void> {},
+  loadScenario(_scenarioId: string) {
+    return undefined;
+  },
+  async saveScenario(_scenario: SerializedScenario): Promise<void> {},
+};
 
 async function buildPackageEntrypoint(): Promise<void> {
   await execFileAsync("pnpm", ["--filter", "definitely-fine", "build"], {
@@ -140,8 +149,32 @@ describe("package surface", () => {
       directory: ".tmp/scenarios",
       cache: { policy: "cache-forever" },
     });
+    assertType<ScenarioOptions>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+    });
+    assertType<ScenarioOptions>({
+      adapter: demoAdapter,
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
+    assertType<RuntimeOptions<DemoContract>>({
+      adapter: demoAdapter,
+      cache: { policy: "cache-forever" },
+    });
 
     // @ts-expect-error: the package entrypoint must reject unknown function names from the contract.
     assertType<ContractFunctionName<DemoContract>>("missingFunction");
+
+    // @ts-expect-error: Step 1 still requires a directory for scenario persistence.
+    assertType<ScenarioOptions>({});
+
+    // @ts-expect-error: Step 1 still requires a directory for runtime loading.
+    assertType<RuntimeOptions<DemoContract>>({
+      cache: { policy: "cache-forever" },
+    });
   });
 });
