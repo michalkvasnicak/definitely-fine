@@ -363,6 +363,8 @@ function createScenarioFunctionRuleBuilder<
 /**
  * Creates a scenario builder that records interception rules and persists them as JSON.
  *
+ * @public
+ *
  * @example
  * ```ts
  * import { createFileScenarioAdapter, createScenario } from "definitely-fine";
@@ -415,6 +417,8 @@ export function createScenario<TContract extends SutContract>(
 
 /**
  * Creates a runtime that loads a persisted scenario and wraps implementations.
+ *
+ * @public
  *
  * @example
  * ```ts

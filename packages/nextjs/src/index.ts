@@ -5,6 +5,7 @@ export const DEFINITELY_FINE_SCENARIO_HEADER = "x-definitely-fine-scenario-id";
 
 /**
  * Returns the raw definitely-fine scenario header value from a `Headers` object.
+ * @public
  *
  * @example
  * ```ts
@@ -19,6 +20,7 @@ export function getScenarioIdFromHeaders(headers: Headers): string | undefined {
 
 /**
  * Returns the raw definitely-fine scenario header value from a `Request`.
+ * @public
  *
  * @example
  * ```ts
@@ -37,6 +39,7 @@ export function getScenarioIdFromRequest(request: Request): string | undefined {
 
 /**
  * Wraps a Next.js route handler so it runs inside definitely-fine scenario context.
+ * @public
  *
  * @example
  * ```ts
@@ -66,6 +69,7 @@ export function withDefinitelyFineScenario<TContext, TResult>(
 
 /**
  * Wraps a Next.js server action so it runs inside definitely-fine scenario context.
+ * @public
  *
  * @example
  * ```ts
