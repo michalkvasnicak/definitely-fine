@@ -43,7 +43,6 @@ import type {
   ScenarioServiceMethodRuleBuilder,
   ScenarioServiceRuleBuilder,
   SerializedRule,
-  SerializedScenario,
   SerializedTarget,
   SutContract,
 } from "./types.js";
@@ -224,10 +223,9 @@ type ScenarioBuilderContext<TContract extends SutContract> = {
   scenario: ScenarioBuilder<TContract> | undefined;
 };
 
-async function saveSerializedScenario(
+function resolveScenarioStorageAdapter(
   options: ScenarioOptions,
-  scenario: SerializedScenario,
-): Promise<void> {
+): IScenarioStorageAdapter {
   const storageSelection = resolveScenarioStorageSelection(options);
 
   if (storageSelection.kind === "missing") {
@@ -236,36 +234,11 @@ async function saveSerializedScenario(
     );
   }
 
-  const adapter =
-    storageSelection.kind === "adapter"
-      ? storageSelection.adapter
-      : new JsonScenarioStorageAdapter({
-          directory: storageSelection.directory,
-        });
-
-  await adapter.saveScenario(scenario);
-}
-
-async function deleteSerializedScenario(
-  options: ScenarioOptions,
-  scenarioId: string,
-): Promise<void> {
-  const storageSelection = resolveScenarioStorageSelection(options);
-
-  if (storageSelection.kind === "missing") {
-    throw new RuntimeConfigurationError(
-      "A scenario directory or scenario adapter is required.",
-    );
-  }
-
-  const adapter =
-    storageSelection.kind === "adapter"
-      ? storageSelection.adapter
-      : new JsonScenarioStorageAdapter({
-          directory: storageSelection.directory,
-        });
-
-  await adapter.deleteScenario(scenarioId);
+  return storageSelection.kind === "adapter"
+    ? storageSelection.adapter
+    : new JsonScenarioStorageAdapter({
+        directory: storageSelection.directory,
+      });
 }
 
 function isSameSerializedTarget(
@@ -433,6 +406,7 @@ export function createScenario<TContract extends SutContract>(
 ): ScenarioBuilder<TContract> {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
+  const adapter = resolveScenarioStorageAdapter(options);
   const context: ScenarioBuilderContext<TContract> = {
     rules: [],
     scenario: undefined,
@@ -451,7 +425,7 @@ export function createScenario<TContract extends SutContract>(
       return createScenarioFunctionRuleBuilder(context, fn);
     },
     async save(): Promise<void> {
-      await saveSerializedScenario(options, {
+      await adapter.saveScenario({
         id,
         version: 1,
         createdAt,
@@ -459,7 +433,7 @@ export function createScenario<TContract extends SutContract>(
       });
     },
     async dispose(): Promise<void> {
-      await deleteSerializedScenario(options, id);
+      await adapter.deleteScenario(id);
     },
   };
 
