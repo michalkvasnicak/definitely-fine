@@ -2,7 +2,7 @@
 
 ## Scope
 
-- This repository is a pnpm workspace rooted at the repo root with packages in `packages/*`.
+- This repository is a pnpm workspace rooted at the repo root with publishable packages in `packages/*` and private example apps in `examples/*`.
 - Treat the root as ESM-only (`"type": "module"`) and keep package-level code aligned with Node 22+.
 
 ## Package Conventions
@@ -115,7 +115,7 @@ class ScenarioService {
 
 - Every exported declaration should be explicitly marked with exactly one of `@public` or `@internal` so the intended API surface is obvious in both source and generated docs.
 - Require descriptive prose only for `@public` exports; internal exports may use minimal documentation when the access tag alone is sufficient.
-- Require TSDoc comments with descriptive prose on exported TypeScript property signatures, such as members of exported interfaces and exported object type aliases, so option and config surfaces stay documented at the member level.
+- Require TSDoc comments with descriptive prose on exported TypeScript property signatures, such as properties of exported interfaces and exported object type aliases, so option and config surfaces stay documented at the member level. This currently applies to property signatures rather than interface methods.
 - Require at least one `@example` block on each public exported function or class so usage is visible without reading tests or implementation details.
 - Prefer documenting TypeScript exports at the declaration site instead of relying on barrel re-exports to communicate visibility or API intent.
 - Do not use `@param`, `@arg`, or duplicated type annotations in TSDoc for TypeScript code; let the TypeScript signature carry parameter and type information.
@@ -147,6 +147,7 @@ class ScenarioService {
   - `pnpm lint` for normal lint verification after code changes.
   - `pnpm lint:deps` for architectural dependency validation enforced by dependency-cruiser.
   - `pnpm lint:fix` when you need ESLint autofixes or formatting.
+  - `pnpm deadcode` for repository-wide unused file, export, and dependency checks with Knip.
   - `pnpm typecheck` when TypeScript sources, signatures, or public types change.
   - `pnpm test` or `pnpm test:unit` for normal unit-test verification.
   - `pnpm test:eslint` only when changing ESLint policy or coverage, such as `eslint.config.mjs`, `eslint-rules.test.ts`, root lint scripts, or this lint-testing guidance.
