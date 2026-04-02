@@ -1,11 +1,13 @@
 import { type RuntimeScenario } from "./runtime-matcher.js";
+import type { IRuntimeFactoryErrorService } from "./services/interfaces/IRuntimeFactoryErrorService.js";
 import type {
+  SutContract,
   ServiceContract,
   SerializedTarget,
   UnknownFunction,
 } from "./types.js";
 
-type WrappedFunctionOptions = {
+type WrappedFunctionOptions<TContract extends SutContract> = {
   /**
    * Reusable runtime scenario state for the active scenario id.
    */
@@ -17,16 +19,19 @@ type WrappedFunctionOptions = {
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
-  createFactoryError: (factoryName: string, input: unknown) => Error;
+  factoryErrorService: IRuntimeFactoryErrorService<TContract>;
 };
 
 /**
  * Wraps a synchronous function with scenario interception behavior.
  * @internal
  */
-export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
+export function createWrappedSyncFunction<
+  TContract extends SutContract,
+  TFunction extends UnknownFunction,
+>(
   implementation: TFunction,
-  options: WrappedFunctionOptions,
+  options: WrappedFunctionOptions<TContract>,
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
@@ -47,7 +52,7 @@ export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
       }
 
       if (match?.rule?.action.kind === "throw-factory") {
-        throw options.createFactoryError(
+        throw options.factoryErrorService.createFactoryError(
           match.rule.action.factory,
           match.rule.action.input,
         );
@@ -62,9 +67,12 @@ export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
  * Wraps an async function with scenario interception behavior.
  * @internal
  */
-export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
+export function createWrappedAsyncFunction<
+  TContract extends SutContract,
+  TFunction extends UnknownFunction,
+>(
   implementation: TFunction,
-  options: WrappedFunctionOptions,
+  options: WrappedFunctionOptions<TContract>,
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
@@ -87,7 +95,7 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
       if (match?.rule?.action.kind === "throw-factory") {
         try {
           return Promise.reject(
-            options.createFactoryError(
+            options.factoryErrorService.createFactoryError(
               match.rule.action.factory,
               match.rule.action.input,
             ),
@@ -107,6 +115,7 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
  * @internal
  */
 export function createWrappedService<
+  TContract extends SutContract,
   TService extends ServiceContract,
 >(options: {
   /**
@@ -118,7 +127,7 @@ export function createWrappedService<
    */
   createWrapper: <TFunction extends UnknownFunction>(
     implementation: TFunction,
-    wrappedOptions: WrappedFunctionOptions,
+    wrappedOptions: WrappedFunctionOptions<TContract>,
   ) => TFunction;
   /**
    * Contract service name represented by the wrapped instance.
@@ -127,7 +136,7 @@ export function createWrappedService<
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
-  createFactoryError: (factoryName: string, input: unknown) => Error;
+  factoryErrorService: IRuntimeFactoryErrorService<TContract>;
   /**
    * Resolves the current runtime scenario from async context and cache.
    */
@@ -162,7 +171,7 @@ export function createWrappedService<
         {
           resolveRuntimeScenario: options.resolveRuntimeScenario,
           target: targetRule,
-          createFactoryError: options.createFactoryError,
+          factoryErrorService: options.factoryErrorService,
         },
       );
 
