@@ -1,6 +1,6 @@
 {
   "name": "@definitely-fine/hono",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Hono adapter for definitely-fine.",
   "license": "MIT",
   "type": "module",
