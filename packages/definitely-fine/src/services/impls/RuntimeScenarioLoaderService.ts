@@ -12,6 +12,10 @@ type RuntimeScenarioLoaderServiceOptions = {
    * Cache service used to resolve loaded scenarios.
    */
   cacheService: IRuntimeScenarioCacheService;
+  /**
+   * Resolves the active runtime scenario id from ambient context.
+   */
+  resolveScenarioId: () => string | undefined;
 };
 
 /**
@@ -23,12 +27,17 @@ export class RuntimeScenarioLoaderService implements IRuntimeScenarioLoaderServi
 
   private readonly cacheService: IRuntimeScenarioCacheService;
 
+  private readonly resolveScenarioId: () => string | undefined;
+
   constructor(options: RuntimeScenarioLoaderServiceOptions) {
     this.adapter = options.adapter;
     this.cacheService = options.cacheService;
+    this.resolveScenarioId = options.resolveScenarioId;
   }
 
-  load(scenarioId: string | undefined): RuntimeScenario | undefined {
+  resolve(): RuntimeScenario | undefined {
+    const scenarioId = this.resolveScenarioId();
+
     if (!scenarioId) {
       return undefined;
     }

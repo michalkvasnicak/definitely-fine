@@ -1,5 +1,5 @@
-import { type RuntimeScenario } from "./runtime-matcher.js";
 import type { IRuntimeFactoryErrorService } from "./services/interfaces/IRuntimeFactoryErrorService.js";
+import type { IRuntimeScenarioLoaderService } from "./services/interfaces/IRuntimeScenarioLoaderService.js";
 import type {
   SutContract,
   ServiceContract,
@@ -9,9 +9,9 @@ import type {
 
 type WrappedFunctionOptions<TContract extends SutContract> = {
   /**
-   * Reusable runtime scenario state for the active scenario id.
+   * Resolves runtime scenario state for the active scenario id.
    */
-  resolveRuntimeScenario: () => RuntimeScenario | undefined;
+  runtimeScenarioLoaderService: IRuntimeScenarioLoaderService;
   /**
    * Serialized function or service-method target identifier.
    */
@@ -35,7 +35,7 @@ export function createWrappedSyncFunction<
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const runtimeScenario = options.resolveRuntimeScenario();
+      const runtimeScenario = options.runtimeScenarioLoaderService.resolve();
 
       if (!runtimeScenario) {
         return Reflect.apply(target, thisArg, args);
@@ -76,7 +76,7 @@ export function createWrappedAsyncFunction<
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const runtimeScenario = options.resolveRuntimeScenario();
+      const runtimeScenario = options.runtimeScenarioLoaderService.resolve();
 
       if (!runtimeScenario) {
         return Reflect.apply(target, thisArg, args);
@@ -140,7 +140,7 @@ export function createWrappedService<
   /**
    * Resolves the current runtime scenario from async context and cache.
    */
-  resolveRuntimeScenario: () => RuntimeScenario | undefined;
+  runtimeScenarioLoaderService: IRuntimeScenarioLoaderService;
 }): TService {
   const wrappedMethods = new Map<string, UnknownFunction>();
 
@@ -167,7 +167,7 @@ export function createWrappedService<
       const nextWrappedMethod = options.createWrapper(
         value.bind(options.implementation),
         {
-          resolveRuntimeScenario: options.resolveRuntimeScenario,
+          runtimeScenarioLoaderService: options.runtimeScenarioLoaderService,
           target: targetRule,
           factoryErrorService: options.factoryErrorService,
         },

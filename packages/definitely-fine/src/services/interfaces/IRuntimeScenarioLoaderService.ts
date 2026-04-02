@@ -6,7 +6,7 @@ import { type RuntimeScenario } from "../../runtime-matcher.js";
  */
 export interface IRuntimeScenarioLoaderService {
   /**
-   * Loads runtime state for an active scenario id.
+   * Resolves runtime state for the active scenario id.
    */
-  load(scenarioId: string | undefined): RuntimeScenario | undefined;
+  resolve(): RuntimeScenario | undefined;
 }
