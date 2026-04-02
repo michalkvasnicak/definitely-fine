@@ -30,6 +30,86 @@
 - Add TSDoc commentaries to public API functions, and include at least one example usage block in each commentary so generated docs stay useful. Internal-only functions do not need TSDoc.
 - Do not restate parameter types inside TSDoc comments; rely on the TypeScript signature for type information.
 
+## Argument Structure
+
+- Keep function declarations, class constructors, and class methods to at most 3 parameters.
+- When an API needs more than 3 inputs, collapse the extra inputs into a single options object instead of adding more positional parameters.
+- Prefer positional parameters only when the values are required and their meaning is obvious at the callsite.
+- Group optional behavior, flags, and tuning values into an options object with a named type declared in the same file as the function or method.
+- When mixing positional arguments and an options object, keep the options object as the final parameter.
+- Do not split a single cohesive options object back into multiple primitive parameters just to avoid creating a type.
+
+- Example:
+
+```ts
+type RenderScenarioOptions = {
+  theme?: "light" | "dark";
+  retries?: number;
+};
+
+function renderScenario(
+  id: string,
+  source: URL,
+  options: RenderScenarioOptions = {},
+) {
+  // ...
+}
+```
+
+- Example:
+
+```ts
+type ScenarioServiceOptions = {
+  cache?: boolean;
+};
+
+class ScenarioService {
+  constructor(
+    storage: IScenarioStorageAdapter,
+    logger: Logger,
+    options: ScenarioServiceOptions = {},
+  ) {
+    // ...
+  }
+
+  load(name: string, version: string, options: ScenarioServiceOptions = {}) {
+    // ...
+  }
+}
+```
+
+- Counterexample:
+
+```ts
+function renderScenario(
+  id: string,
+  source: URL,
+  theme: "light" | "dark",
+  retries: number,
+) {
+  // ...
+}
+```
+
+- Counterexample:
+
+```ts
+class ScenarioService {
+  constructor(
+    storage: IScenarioStorageAdapter,
+    logger: Logger,
+    cache: boolean,
+    retries: number,
+  ) {
+    // ...
+  }
+
+  load(name: string, version: string, cache: boolean, retries: number) {
+    // ...
+  }
+}
+```
+
 ## TypeScript Documentation
 
 - Every exported declaration should be explicitly marked with exactly one of `@public` or `@internal` so the intended API surface is obvious in both source and generated docs.

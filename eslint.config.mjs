@@ -108,7 +108,12 @@ export default defineConfig(
           skipComments: true,
         },
       ],
-      "max-params": ["error", 3],
+      "max-params": [
+        "error",
+        {
+          max: 3,
+        },
+      ],
       "padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: "*", next: "if" },
@@ -128,6 +133,13 @@ export default defineConfig(
       },
     },
     rules: {
+      "max-params": "off",
+      "@typescript-eslint/max-params": [
+        "error",
+        {
+          max: 3,
+        },
+      ],
       "no-restricted-syntax": TYPESCRIPT_RESTRICTED_SYNTAX_RULE,
       "@typescript-eslint/consistent-type-assertions": [
         "error",
