@@ -142,11 +142,12 @@ class ScenarioService {
 
 - Run repo checks from the workspace root with `pnpm`.
 - Core validation commands are:
-  - `pnpm lint`
-  - `pnpm lint:fix` when you need ESLint autofixes/formatting
-  - `pnpm typecheck`
-- `pnpm build`
-- `pnpm test`
+  - `pnpm lint` for normal lint verification after code changes.
+  - `pnpm lint:fix` when you need ESLint autofixes or formatting.
+  - `pnpm typecheck` when TypeScript sources, signatures, or public types change.
+  - `pnpm test` or `pnpm test:unit` for normal unit-test verification.
+  - `pnpm test:eslint` only when changing ESLint policy or coverage, such as `eslint.config.mjs`, `eslint-rules.test.ts`, root lint scripts, or this lint-testing guidance.
+- `pnpm build` when package runtime or published output changes.
 
 ## Release And Git Hygiene
 
