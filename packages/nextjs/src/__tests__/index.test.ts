@@ -37,10 +37,6 @@ const coreSourceEntrypointPath = resolve(
   "packages/definitely-fine/src/index.ts",
 );
 
-vi.mock("definitely-fine", async () => {
-  return import(coreSourceEntrypointPath);
-});
-
 async function importSourcePackageEntrypoint(): Promise<
   typeof import("../index.js")
 > {
