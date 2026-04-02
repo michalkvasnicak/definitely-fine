@@ -39,6 +39,37 @@ const runtime = createRuntime({
 
 When no active scenario is present, wrapped code falls through to the real implementation.
 
+```mermaid
+flowchart LR
+  subgraph T[Test or setup process]
+    T1[createScenario]
+    T2[save scenario]
+    T3[scenario id]
+  end
+
+  subgraph S[Shared scenario storage]
+    S1[(persisted scenario JSON)]
+  end
+
+  subgraph A[Application process]
+    A1[framework adapter]
+    A2[runWithRuntimeScenarioContext]
+    A3[createRuntime wrappers]
+    A4[real app service or function]
+    A5[scenario-driven return or throw]
+  end
+
+  T1 --> T2
+  T2 --> S1
+  T2 --> T3
+  T3 -- header or direct context --> A1
+  A1 --> A2
+  A2 --> A3
+  A3 -- load active scenario --> S1
+  A3 --> A4
+  A3 --> A5
+```
+
 ## End-To-End Flow
 
 ```ts
@@ -138,6 +169,38 @@ The repo includes a small Next.js example in `examples/nextjs` that shows the fu
 - a runtime wrapping real service code
 - a route handler and server action that read the active scenario id
 - a Playwright test that creates a scenario and opens a browser context with the correct header
+
+```mermaid
+flowchart LR
+  subgraph P[Playwright worker process]
+    P1[create and save scenario]
+    P2[create browser context with scenario header]
+  end
+
+  subgraph B[Browser process]
+    B1[request with scenario header]
+  end
+
+  subgraph S[App server process]
+    S1[@definitely-fine/nextjs or @definitely-fine/hono]
+    S2[runWithRuntimeScenarioContext]
+    S3[definitely-fine runtime]
+    S4[wrapped service or function]
+  end
+
+  subgraph D[Shared scenario storage]
+    D1[(persisted scenario JSON)]
+  end
+
+  P1 --> D1
+  P1 --> P2
+  P2 --> B1
+  B1 --> S1
+  S1 --> S2
+  S2 --> S3
+  S3 --> S4
+  S3 -- load active scenario --> D1
+```
 
 ## Workspace Commands
 

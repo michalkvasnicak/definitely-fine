@@ -34,6 +34,37 @@ You define a contract for the behavior you want to intercept, create a scenario 
 
 At execution time, an active scenario id decides whether the runtime should intercept a call or fall through to the real implementation.
 
+```mermaid
+flowchart LR
+  subgraph W[Writer process]
+    W1[createScenario]
+    W2[define rules]
+    W3[save scenario]
+    W4[scenario id]
+  end
+
+  subgraph S[Shared scenario storage]
+    S1[(persisted scenario JSON)]
+  end
+
+  subgraph R[Runtime process]
+    R1[runWithRuntimeScenarioContext]
+    R2[createRuntime wrappers]
+    R3[wrapped function or service]
+    R4[real implementation]
+    R5[scenario-defined return or throw]
+  end
+
+  W1 --> W2 --> W3
+  W3 --> S1
+  W3 --> W4
+  W4 --> R1
+  R1 --> R2 --> R3
+  R3 -- load active scenario --> S1
+  R3 --> R4
+  R3 --> R5
+```
+
 ## Minimal Example
 
 ```ts
@@ -142,6 +173,27 @@ const math = runtime.wrapSyncService("math", {
     return value * 2;
   },
 });
+```
+
+```mermaid
+sequenceDiagram
+  participant App as App process
+  participant Runtime as definitely-fine runtime
+  participant Store as Scenario storage
+
+  App->>Runtime: call wrapped function or service method
+  Runtime->>Runtime: resolve active scenario id
+  alt no active scenario id
+    Runtime-->>App: call original implementation
+  else active scenario id present
+    Runtime->>Store: load persisted scenario
+    Store-->>Runtime: scenario JSON or missing
+    alt matching rule for this call
+      Runtime-->>App: mocked return or configured throw
+    else no matching rule
+      Runtime-->>App: call original implementation
+    end
+  end
 ```
 
 Disable interception explicitly when the runtime must never load or honor scenarios:

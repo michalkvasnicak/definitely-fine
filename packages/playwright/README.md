@@ -20,6 +20,35 @@ pnpm add definitely-fine
 - `createContext(browser, options?)`
 - `createPage(browser, options?)`
 
+```mermaid
+flowchart LR
+  subgraph P[Playwright worker process]
+    P1[createScenario]
+    P2[define rules and save scenario]
+    P3[createContext or createPage]
+  end
+
+  subgraph B[Browser process]
+    B1[request with scenario header]
+  end
+
+  subgraph A[Application server process]
+    A1[@definitely-fine/nextjs or @definitely-fine/hono]
+    A2[runWithRuntimeScenarioContext]
+    A3[definitely-fine runtime]
+  end
+
+  subgraph S[Shared scenario storage]
+    S1[(persisted scenario JSON)]
+  end
+
+  P1 --> P2 --> S1
+  P2 --> P3
+  P3 --> B1
+  B1 --> A1 --> A2 --> A3
+  A3 -- load active scenario --> S1
+```
+
 ## Example
 
 ```ts

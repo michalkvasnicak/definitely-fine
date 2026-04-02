@@ -51,6 +51,29 @@ Its job is narrower:
 - read that header from `Headers`, `Request`, or Hono `Context`
 - run Hono handlers or middleware inside `runWithRuntimeScenarioContext()`
 
+```mermaid
+flowchart LR
+  subgraph C[Client or browser process]
+    C1[request]
+    C2[x-definitely-fine-scenario-id header]
+  end
+
+  subgraph H[Hono server process]
+    H1[@definitely-fine/hono middleware or handler wrapper]
+    H2[runWithRuntimeScenarioContext]
+    H3[definitely-fine runtime]
+    H4[wrapped app service or function]
+  end
+
+  subgraph S[Shared scenario storage]
+    S1[(persisted scenario JSON)]
+  end
+
+  C1 --> C2 --> H1
+  H1 --> H2 --> H3 --> H4
+  H3 -- load active scenario --> S1
+```
+
 ## App Middleware
 
 Use `definitelyFineScenarioMiddleware()` when you want one app-level middleware instead of wrapping every route.

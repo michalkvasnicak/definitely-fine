@@ -53,6 +53,29 @@ Its job is narrower:
 - read that header from `Request` or `Headers`
 - run a route handler or server action inside `runWithRuntimeScenarioContext()`
 
+```mermaid
+flowchart LR
+  subgraph C[Client or browser process]
+    C1[request]
+    C2[x-definitely-fine-scenario-id header]
+  end
+
+  subgraph N[Next.js server process]
+    N1[@definitely-fine/nextjs wrapper]
+    N2[runWithRuntimeScenarioContext]
+    N3[definitely-fine runtime]
+    N4[wrapped app service or function]
+  end
+
+  subgraph S[Shared scenario storage]
+    S1[(persisted scenario JSON)]
+  end
+
+  C1 --> C2 --> N1
+  N1 --> N2 --> N3 --> N4
+  N3 -- load active scenario --> S1
+```
+
 ## Route Handlers
 
 Use `withDefinitelyFineScenario()` to wrap a route handler.
