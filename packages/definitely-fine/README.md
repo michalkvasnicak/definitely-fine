@@ -10,6 +10,24 @@ It is useful when you want your tests to steer selected application behavior by 
 pnpm add definitely-fine
 ```
 
+## Important
+
+> [!IMPORTANT]
+> Disable runtime interception in production.
+>
+> If a production process should never honor saved scenarios, create the runtime with `enabled: false`.
+> This makes every wrapper fall through to the original implementation even if a scenario id is present.
+
+```ts
+import { createRuntime } from "definitely-fine";
+
+const runtime = createRuntime<DemoContract>({
+  enabled: process.env.NODE_ENV !== "production",
+});
+```
+
+Use this as the default recommendation for application code. Treat interception as test-only unless you have an explicit non-production use case.
+
 ## Core Idea
 
 You define a contract for the behavior you want to intercept, create a scenario that targets specific function or service calls, save that scenario, then wrap your real implementation with a runtime.
@@ -123,6 +141,14 @@ const math = runtime.wrapSyncService("math", {
   double(value: number): number {
     return value * 2;
   },
+});
+```
+
+Disable interception explicitly when the runtime must never load or honor scenarios:
+
+```ts
+const runtime = createRuntime<DemoContract>({
+  enabled: false,
 });
 ```
 

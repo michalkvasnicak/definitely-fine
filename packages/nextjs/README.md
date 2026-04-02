@@ -10,6 +10,39 @@ It reads a scenario id from a request header and runs route handlers or server a
 pnpm add definitely-fine @definitely-fine/nextjs
 ```
 
+## Important
+
+> [!IMPORTANT]
+> Do not leave scenario activation enabled in production by accident.
+>
+> `@definitely-fine/nextjs` will activate scenario context whenever the request header is present.
+> In production, pair this package with `createRuntime({ enabled: false })` in your core runtime, or avoid wrapping handlers and server actions there entirely.
+
+Core runtime protection:
+
+```ts
+import { createRuntime } from "definitely-fine";
+
+const runtime = createRuntime<DemoContract>({
+  enabled: process.env.NODE_ENV !== "production",
+});
+```
+
+Optional route-level guard:
+
+```ts
+import { withDefinitelyFineScenario } from "@definitely-fine/nextjs";
+
+const postCounterResponse = async (_request: Request): Promise<Response> => {
+  return Response.json({ ok: true });
+};
+
+export const POST =
+  process.env.NODE_ENV === "production"
+    ? postCounterResponse
+    : withDefinitelyFineScenario(postCounterResponse);
+```
+
 ## What This Package Does
 
 This package does not replace the core runtime. You still create your scenarios and wrapped runtime with `definitely-fine`.
@@ -78,6 +111,8 @@ const headers = {
 2. Wrap the relevant Next.js route handlers or server actions with this package.
 3. Send the scenario id in the request header.
 4. Let your core runtime wrappers decide which calls are intercepted.
+
+For safety, production apps should normally disable the core runtime with `enabled: false` and optionally skip these wrappers entirely.
 
 ## With Playwright
 

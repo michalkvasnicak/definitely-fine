@@ -10,6 +10,37 @@ It reads a scenario id from a request header and runs Hono handlers or middlewar
 pnpm add definitely-fine @definitely-fine/hono hono
 ```
 
+## Important
+
+> [!IMPORTANT]
+> Do not leave scenario activation enabled in production by accident.
+>
+> `@definitely-fine/hono` will activate scenario context whenever the request header is present.
+> In production, pair this package with `createRuntime({ enabled: false })` in your core runtime, or avoid installing the middleware and wrappers there entirely.
+
+Core runtime protection:
+
+```ts
+import { createRuntime } from "definitely-fine";
+
+const runtime = createRuntime<DemoContract>({
+  enabled: process.env.NODE_ENV !== "production",
+});
+```
+
+Optional middleware guard:
+
+```ts
+import { Hono } from "hono";
+import { definitelyFineScenarioMiddleware } from "@definitely-fine/hono";
+
+const app = new Hono();
+
+if (process.env.NODE_ENV !== "production") {
+  app.use("*", definitelyFineScenarioMiddleware());
+}
+```
+
 ## What This Package Does
 
 This package does not replace the core runtime. You still create your scenarios and wrapped runtime with `definitely-fine`.
@@ -75,6 +106,8 @@ const headers = {
 2. Add `definitelyFineScenarioMiddleware()` at app level, or wrap specific handlers with `withDefinitelyFineScenario()`.
 3. Send the scenario id in the request header.
 4. Let your core runtime wrappers decide which calls are intercepted.
+
+For safety, production apps should normally disable the core runtime with `enabled: false` and optionally skip this middleware or these wrappers entirely.
 
 ## With Playwright
 
