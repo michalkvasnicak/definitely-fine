@@ -7,12 +7,14 @@ export {
   resolveJsonScenarioStorageAdapterDirectory,
 } from "./services/impls/JsonScenarioStorageAdapter.js";
 export type { JsonScenarioStorageAdapterOptions } from "./services/impls/JsonScenarioStorageAdapter.js";
+export type { RuntimeCacheOptions } from "./services/impls/RuntimeScenarioCacheService.js";
 export type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
 import { getRuntimeScenarioId } from "./runtime-scenario-context.js";
 import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
 import { JsonScenarioStorageAdapter } from "./services/impls/JsonScenarioStorageAdapter.js";
 import { RuntimeFactoryErrorService } from "./services/impls/RuntimeFactoryErrorService.js";
+import { RuntimeScenarioCacheService } from "./services/impls/RuntimeScenarioCacheService.js";
 import { ScenarioBuilderService } from "./services/impls/ScenarioBuilderService.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
 import { createRuntimeScenarioLoader } from "./runtime-loader.js";
@@ -29,10 +31,10 @@ import type {
   ContractServiceName,
   ErrorFactoryRegistry,
   Runtime,
-  RuntimeCacheOptions,
   ScenarioBuilder,
   SutContract,
 } from "./types.js";
+import type { RuntimeCacheOptions } from "./services/impls/RuntimeScenarioCacheService.js";
 import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
 export { RuntimeConfigurationError } from "./runtime-errors.js";
@@ -53,7 +55,6 @@ export type {
   ErrorFactoryRegistry,
   FunctionContracts,
   Runtime,
-  RuntimeCacheOptions,
   RuntimeScenarioContext,
   ScenarioActionBuilder,
   ScenarioBuilder,
@@ -130,9 +131,9 @@ type RuntimeOptionsBase<TContract extends SutContract> = {
    */
   enabled?: boolean;
   /**
-   * Cache policy for loaded scenario documents.
+   * Cache retention for loaded scenario documents.
    */
-  cache: RuntimeCacheOptions;
+  cache?: RuntimeCacheOptions;
   /**
    * Error factories available to `throwsFactory()` rules.
    */
@@ -160,12 +161,10 @@ type RuntimeOptionsBase<TContract extends SutContract> = {
  *
  * createRuntime({
  *   adapter: new JsonScenarioStorageAdapter({}),
- *   cache: { policy: "cache-forever" },
  * });
  *
  * createRuntime({
  *   adapter: customAdapter,
- *   cache: { policy: "cache-forever" },
  * });
  * ```
  * @public
@@ -257,7 +256,6 @@ export function createScenario<TContract extends SutContract>(
  *
  * const runtime = createRuntime({
  *   adapter: customAdapter,
- *   cache: { policy: "cache-forever" },
  *   errorFactories: {},
  * });
  *
@@ -308,9 +306,10 @@ export function createRuntime<TContract extends SutContract>(
   const factoryErrorService = new RuntimeFactoryErrorService(
     options.errorFactories,
   );
+  const cacheService = new RuntimeScenarioCacheService(options.cache);
   const loadRuntimeScenario = createRuntimeScenarioLoader({
     adapter,
-    cache: options.cache,
+    cacheService,
   });
   function resolveRuntimeScenario() {
     const scenarioId = getRuntimeScenarioId();

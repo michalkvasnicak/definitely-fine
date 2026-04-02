@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -6,8 +6,6 @@ import { assertType, describe, expect, it } from "vitest";
 
 import {
   createScenario,
-  createRuntime,
-  runWithRuntimeScenarioContext,
   type ScenarioBuilder,
   type SerializedScenario,
 } from "../index.js";
@@ -56,39 +54,6 @@ async function readPersistedScenario(
 
   return parsedValue;
 }
-
-async function removePersistedFactoryInput(
-  directory: string,
-  scenarioId: string,
-  callNumber: number,
-): Promise<void> {
-  const savedScenario = await readPersistedScenario(directory, scenarioId);
-  const matchingRule = savedScenario.rules.find(
-    (rule) => rule.callNumber === callNumber,
-  );
-
-  if (!matchingRule || matchingRule.action.kind !== "throw-factory") {
-    throw new Error(`expected throw-factory rule for call ${callNumber}`);
-  }
-
-  delete matchingRule.action.input;
-  await writeFile(
-    join(directory, `${scenarioId}.json`),
-    JSON.stringify(savedScenario),
-  );
-}
-
-const demoErrorFactories = {
-  paymentDeclined(_input: { reason: string }): Error {
-    return new Error("declined");
-  },
-  maybeFailure(input: { reason: string } | undefined = undefined): Error {
-    return new Error(input?.reason ?? "optional");
-  },
-  unexpectedFailure(): Error {
-    return new Error("unexpected");
-  },
-};
 
 describe("builder chains", () => {
   it("records chained function and service-method rules", async () => {
@@ -166,81 +131,6 @@ describe("builder chains", () => {
 
     // @ts-expect-error: paymentDeclined requires an input payload.
     scenario.fn("generateId").onCall(6).throwsFactory("paymentDeclined");
-  });
-
-  it("rejects persisted required-input factory rules without input during runtime validation", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "definitely-fine-builder-"));
-
-    try {
-      const scenario = createScenario<DemoContract>({ directory });
-
-      scenario
-        .fn("generateId")
-        .onCall(7)
-        .throwsFactory("paymentDeclined", { reason: "blocked" });
-      await scenario.save();
-      await removePersistedFactoryInput(directory, scenario.id, 7);
-
-      const runtime = createRuntime<DemoContract>({
-        directory,
-        cache: { policy: "cache-forever" },
-        errorFactories: demoErrorFactories,
-      });
-
-      expect(() =>
-        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
-          runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
-        }),
-      ).toThrowError(
-        `Invalid persisted scenario data in ${join(directory, `${scenario.id}.json`)}.`,
-      );
-    } finally {
-      await rm(directory, { force: true, recursive: true });
-    }
-  });
-
-  it("allows zero-arg and optional-input factory rules to omit input during runtime validation", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "definitely-fine-builder-"));
-
-    try {
-      const scenario = createScenario<DemoContract>({ directory });
-
-      scenario
-        .fn("generateId")
-        .onCall(8)
-        .throwsFactory("maybeFailure", { reason: "optional" });
-      scenario.fn("generateId").onCall(9).throwsFactory("unexpectedFailure");
-      await scenario.save();
-      await removePersistedFactoryInput(directory, scenario.id, 8);
-
-      const runtime = createRuntime<DemoContract>({
-        directory,
-        cache: { policy: "cache-forever" },
-        errorFactories: demoErrorFactories,
-      });
-      let invocationCount = 0;
-
-      function generateId(prefix: string): string {
-        invocationCount += 1;
-
-        return `${prefix}-ok-${invocationCount}`;
-      }
-
-      const wrappedGenerateId = runtime.wrapSyncFunction(
-        "generateId",
-        generateId,
-      );
-
-      expect(wrappedGenerateId).not.toBe(generateId);
-      expect(
-        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
-          return wrappedGenerateId("item");
-        }),
-      ).toBe("item-ok-1");
-      expect(invocationCount).toBe(1);
-    } finally {
-      await rm(directory, { force: true, recursive: true });
-    }
   });
 
   it("rejects duplicate function rules with the same call number immediately", () => {

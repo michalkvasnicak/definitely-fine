@@ -32,7 +32,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -89,7 +88,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -147,7 +145,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -193,7 +190,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -249,7 +245,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -314,7 +309,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let directCalls = 0;
       let serviceCalls = 0;
@@ -386,7 +380,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
         errorFactories: demoErrorFactories,
       });
       let authorizeCalls = 0;
@@ -457,7 +450,6 @@ describe("runtime service wrappers async behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 

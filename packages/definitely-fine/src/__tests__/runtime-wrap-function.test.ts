@@ -64,7 +64,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-1`;
       const wrappedGenerateId = runtime.wrapSyncFunction(
@@ -97,7 +96,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -147,7 +145,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -193,7 +190,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
         errorFactories: demoErrorFactories,
       });
       let invocationCount = 0;
@@ -246,7 +242,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -297,7 +292,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -350,7 +344,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -394,7 +387,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -438,7 +430,7 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
+        cache: {},
       });
 
       function generateId(prefix: string): string {
@@ -479,7 +471,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let invocationCount = 0;
 
@@ -558,7 +549,6 @@ describe("runtime function wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
 
       function generateId(prefix: string): string {

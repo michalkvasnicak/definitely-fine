@@ -348,28 +348,6 @@ export type SerializedScenario = {
 };
 
 /**
- * Cache policy configuration for runtime scenario loading.
- * @public
- */
-export type RuntimeCacheOptions =
-  | {
-      /**
-       * Reuses the first loaded scenario until process restart.
-       */
-      policy: "cache-forever";
-    }
-  | {
-      /**
-       * Expires cached scenarios after a time-to-live window.
-       */
-      policy: "ttl";
-      /**
-       * Cache lifetime in milliseconds.
-       */
-      ttlMs: number;
-    };
-
-/**
  * Async-local context that carries the active runtime scenario id.
  * @public
  */

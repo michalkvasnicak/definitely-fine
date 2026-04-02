@@ -62,7 +62,6 @@ describe("runtime integration", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let generateIdCalls = 0;
 
@@ -92,7 +91,6 @@ describe("runtime integration", () => {
 
       const runtimeAfterDispose = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
 
       const wrappedGenerateIdAfterDispose =
@@ -152,7 +150,6 @@ describe("runtime integration", () => {
       const runtime = createRuntime<DemoContract>({
         adapter,
         directory,
-        cache: { policy: "cache-forever" },
       });
       let generateIdCalls = 0;
 
@@ -185,7 +182,6 @@ describe("runtime integration", () => {
       const runtimeAfterDispose = createRuntime<DemoContract>({
         adapter,
         directory,
-        cache: { policy: "cache-forever" },
       });
 
       const wrappedGenerateIdAfterDispose =
@@ -245,7 +241,6 @@ describe("runtime integration", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let generateIdCalls = 0;
       let authorizeCalls = 0;
@@ -353,7 +348,6 @@ describe("runtime integration", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let generateIdCalls = 0;
 
@@ -403,7 +397,6 @@ describe("runtime integration", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
         errorFactories: {
           paymentDeclined(input: { reason: string }): Error {
             return new PaymentDeclinedError(input.reason);

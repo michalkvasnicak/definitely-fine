@@ -15,7 +15,6 @@ describe("runtime service wrappers", () => {
   it("preserves typed service wrapper names, method signatures, and service shape", () => {
     const runtime = createRuntime<DemoContract>({
       directory: ".tmp/scenarios",
-      cache: { policy: "cache-forever" },
     });
 
     assertType<(input: { amount: number }) => Promise<{ ok: true }>>(
@@ -102,7 +101,6 @@ describe("runtime service wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -149,7 +147,6 @@ describe("runtime service wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let doubleCalls = 0;
 
@@ -205,7 +202,6 @@ describe("runtime service wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let doubleCalls = 0;
 
@@ -257,7 +253,6 @@ describe("runtime service wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let authorizeCalls = 0;
 
@@ -308,7 +303,6 @@ describe("runtime service wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let doubleCalls = 0;
 
@@ -363,7 +357,6 @@ describe("runtime service wrappers", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let directCalls = 0;
       let serviceCalls = 0;

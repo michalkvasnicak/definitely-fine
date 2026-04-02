@@ -96,7 +96,6 @@ describe("scenario persistence", () => {
       const runtime = createRuntime<DemoContract>({
         enabled: false,
         directory,
-        cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-disabled`;
       const payments = {
@@ -121,7 +120,7 @@ describe("scenario persistence", () => {
     }
   });
 
-  it("reuses the first loaded scenario for cache-forever runtimes", async () => {
+  it("reuses the loaded scenario while it remains cached", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -134,16 +133,19 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-cached`;
 
-      const wrappedGenerateId = runWithRuntimeScenarioContext(
-        { scenarioId: scenario.id },
-        () => {
-          return runtime.wrapSyncFunction("generateId", generateId);
-        },
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
       );
+
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("cache");
+        }),
+      ).toBe("generated-1");
 
       await writeFile(join(directory, `${scenario.id}.json`), "{not json");
 
@@ -152,13 +154,13 @@ describe("scenario persistence", () => {
         runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
           return wrappedGenerateId("cache");
         }),
-      ).toBe("generated-1");
+      ).toBe("cache-cached");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
   });
 
-  it("reloads expired ttl caches before returning runtime wrappers", async () => {
+  it("reloads a scenario after its cache entry is evicted", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -171,16 +173,26 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "ttl", ttlMs: 1 },
+        cache: { ttlMs: 1 },
       });
       const generateId = (prefix: string) => `${prefix}-ttl`;
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        generateId,
+      );
+
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("cache");
+        }),
+      ).toBe("generated-1");
 
       await writeFile(join(directory, `${scenario.id}.json`), "{not json");
       await new Promise((resolve) => setTimeout(resolve, 5));
 
       expect(() =>
         runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
-          runtime.wrapSyncFunction("generateId", generateId);
+          wrappedGenerateId("cache");
         }),
       ).toThrowError(/persisted scenario data/i);
     } finally {
@@ -196,7 +208,6 @@ describe("scenario persistence", () => {
     try {
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-missing`;
 
@@ -213,7 +224,7 @@ describe("scenario persistence", () => {
     }
   });
 
-  it("keeps the initial missing-file fallthrough cached for cache-forever runtimes", async () => {
+  it("keeps the initial missing-file fallthrough cached until eviction", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -221,7 +232,6 @@ describe("scenario persistence", () => {
     try {
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-missing-forever`;
 
@@ -250,7 +260,7 @@ describe("scenario persistence", () => {
     }
   });
 
-  it("reloads expired ttl caches after an initial missing-file fallthrough", async () => {
+  it("reloads evicted missing-file entries on a later call", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -258,7 +268,7 @@ describe("scenario persistence", () => {
     try {
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "ttl", ttlMs: 1 },
+        cache: { ttlMs: 1 },
       });
       const generateId = (prefix: string) => `${prefix}-missing-ttl`;
 
@@ -288,7 +298,7 @@ describe("scenario persistence", () => {
     }
   });
 
-  it("reloads expired ttl caches into active interception after an initial missing-file fallthrough", async () => {
+  it("reloads evicted missing-file entries into active interception", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -296,7 +306,7 @@ describe("scenario persistence", () => {
     try {
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "ttl", ttlMs: 1 },
+        cache: { ttlMs: 1 },
       });
       const generateId = (prefix: string) => `${prefix}-missing-ttl-valid`;
 
@@ -333,7 +343,7 @@ describe("scenario persistence", () => {
     }
   });
 
-  it("falls through after disposing a saved whole-service scenario once ttl caches expire", async () => {
+  it("falls through after disposing a saved whole-service scenario once its cache entry is evicted", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -346,7 +356,7 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "ttl", ttlMs: 1 },
+        cache: { ttlMs: 1 },
       });
       const wrappedMath = runWithRuntimeScenarioContext(
         { scenarioId: scenario.id },
@@ -401,7 +411,7 @@ describe("scenario persistence", () => {
       const runtime = createRuntime<DemoContract>({
         enabled: false,
         directory,
-        cache: { policy: "ttl", ttlMs: 1 },
+        cache: { ttlMs: 1 },
       });
       const mathService = new MathService();
       const generateId = (prefix: string) => `${prefix}-disabled-reload`;
@@ -535,14 +545,18 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        (prefix: string) => prefix,
+      );
 
       expect(() =>
         runWithRuntimeScenarioContext(
           { scenarioId: "scenario-invalid" },
           () => {
-            runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
+            wrappedGenerateId("order");
           },
         ),
       ).toThrowError(/persisted scenario data/i);
@@ -575,14 +589,18 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        (prefix: string) => prefix,
+      );
 
       expect(() =>
         runWithRuntimeScenarioContext(
           { scenarioId: "scenario-invalid-rule" },
           () => {
-            runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
+            wrappedGenerateId("order");
           },
         ),
       ).toThrowError(/persisted scenario data/i);
@@ -609,14 +627,18 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
+
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
+        (prefix: string) => prefix,
+      );
 
       expect(() =>
         runWithRuntimeScenarioContext(
           { scenarioId: "scenario-mismatch" },
           () => {
-            runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
+            wrappedGenerateId("order");
           },
         ),
       ).toThrowError(/persisted scenario data/i);

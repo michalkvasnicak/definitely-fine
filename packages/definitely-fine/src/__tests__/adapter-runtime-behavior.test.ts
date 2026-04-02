@@ -50,7 +50,6 @@ describe("adapter runtime behavior", () => {
 
     const runtime = createRuntime<DemoContract>({
       adapter,
-      cache: { policy: "cache-forever" },
     });
     const wrappedGenerateId = runtime.wrapSyncFunction(
       "generateId",
@@ -110,7 +109,7 @@ describe("adapter runtime behavior", () => {
       vi.setSystemTime(new Date("2026-04-01T01:00:00.000Z"));
       const runtime = createRuntime<DemoContract>({
         adapter,
-        cache: { policy: "ttl", ttlMs: 1 },
+        cache: { ttlMs: 1 },
       });
 
       const wrappedGenerateId = runtime.wrapSyncFunction(
@@ -153,7 +152,6 @@ describe("adapter runtime behavior", () => {
 
       const runtime = createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       const wrappedGenerateId = runtime.wrapSyncFunction(
         "generateId",

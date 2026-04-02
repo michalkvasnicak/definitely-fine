@@ -123,7 +123,6 @@ describe("core public types", () => {
     assertType<typeof createRuntime>(createRuntime);
     assertType<RuntimeOptions<DemoContract>>({
       directory: ".tmp/scenarios",
-      cache: { policy: "cache-forever" },
       errorFactories: {
         paymentDeclined: (input) => new Error(input.reason),
       },
@@ -140,12 +139,8 @@ describe("core public types", () => {
     assertType<RuntimeOptions<DemoContract>>({
       directory: ".tmp/scenarios",
       adapter: demoAdapter,
-      cache: { policy: "cache-forever" },
     });
-    assertType<RuntimeOptions<DemoContract>>({
-      adapter: demoAdapter,
-      cache: { policy: "cache-forever" },
-    });
+    assertType<RuntimeOptions<DemoContract>>({ adapter: demoAdapter });
   });
 
   it("creates a synchronous scenario builder with a stable id", () => {
@@ -188,7 +183,6 @@ describe("core public types", () => {
   it("preserves typed sync and async function wrapper names and signatures", () => {
     const runtime = createRuntime<DemoContract>({
       directory: ".tmp/scenarios",
-      cache: { policy: "cache-forever" },
     });
 
     assertType<(prefix: string) => string>(
