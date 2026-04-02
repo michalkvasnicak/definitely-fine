@@ -269,21 +269,6 @@ export function createScenario<TContract extends SutContract>(
 export function createRuntime<TContract extends SutContract>(
   options: RuntimeOptions<TContract>,
 ): Runtime<TContract> {
-  const storageSelection = resolveScenarioStorageSelection(options);
-
-  if (storageSelection.kind === "missing") {
-    throw new RuntimeConfigurationError(
-      "A runtime directory or scenario adapter is required.",
-    );
-  }
-
-  const adapter =
-    storageSelection.kind === "adapter"
-      ? storageSelection.adapter
-      : new JsonScenarioStorageAdapter({
-          directory: storageSelection.directory,
-        });
-
   if (options.enabled === false) {
     return {
       wrapSyncFunction(_name, implementation) {
@@ -306,6 +291,21 @@ export function createRuntime<TContract extends SutContract>(
       },
     };
   }
+
+  const storageSelection = resolveScenarioStorageSelection(options);
+
+  if (storageSelection.kind === "missing") {
+    throw new RuntimeConfigurationError(
+      "A runtime directory or scenario adapter is required.",
+    );
+  }
+
+  const adapter =
+    storageSelection.kind === "adapter"
+      ? storageSelection.adapter
+      : new JsonScenarioStorageAdapter({
+          directory: storageSelection.directory,
+        });
 
   const counterScope = createRuntimeTargetCounterScope();
   const createFactoryError = createFactoryErrorResolver(options.errorFactories);
