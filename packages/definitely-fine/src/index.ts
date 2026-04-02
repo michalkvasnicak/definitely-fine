@@ -17,7 +17,6 @@ import { RuntimeConfigurationError } from "./runtime-errors.js";
 import { createFactoryErrorResolver } from "./runtime-factory-errors.js";
 import { createRuntimeScenarioLoader } from "./runtime-loader.js";
 import {
-  createRuntimeWrappedFunction,
   createWrappedAsyncFunction,
   createWrappedService,
   createWrappedSyncFunction,
@@ -323,9 +322,9 @@ export function createRuntime<TContract extends SutContract>(
       name: TFunctionName,
       implementation: ContractFunction<TContract, TFunctionName>,
     ): ContractFunction<TContract, TFunctionName> {
-      return createRuntimeWrappedFunction({
-        implementation,
-        createWrapper: createWrappedSyncFunction,
+      resolveRuntimeScenario();
+
+      return createWrappedSyncFunction(implementation, {
         createFactoryError,
         resolveRuntimeScenario,
         target: { kind: "function", function: name },
@@ -335,9 +334,9 @@ export function createRuntime<TContract extends SutContract>(
       name: TFunctionName,
       implementation: ContractFunction<TContract, TFunctionName>,
     ): ContractFunction<TContract, TFunctionName> {
-      return createRuntimeWrappedFunction({
-        implementation,
-        createWrapper: createWrappedAsyncFunction,
+      resolveRuntimeScenario();
+
+      return createWrappedAsyncFunction(implementation, {
         createFactoryError,
         resolveRuntimeScenario,
         target: { kind: "function", function: name },
@@ -355,9 +354,9 @@ export function createRuntime<TContract extends SutContract>(
         TMethodName
       >,
     ): ContractServiceMethod<TContract, TServiceName, TMethodName> {
-      return createRuntimeWrappedFunction({
-        implementation,
-        createWrapper: createWrappedSyncFunction,
+      resolveRuntimeScenario();
+
+      return createWrappedSyncFunction(implementation, {
         createFactoryError,
         resolveRuntimeScenario,
         target: { kind: "service-method", method, service },
@@ -375,9 +374,9 @@ export function createRuntime<TContract extends SutContract>(
         TMethodName
       >,
     ): ContractServiceMethod<TContract, TServiceName, TMethodName> {
-      return createRuntimeWrappedFunction({
-        implementation,
-        createWrapper: createWrappedAsyncFunction,
+      resolveRuntimeScenario();
+
+      return createWrappedAsyncFunction(implementation, {
         createFactoryError,
         resolveRuntimeScenario,
         target: { kind: "service-method", method, service },

@@ -21,46 +21,6 @@ type WrappedFunctionOptions = {
 };
 
 /**
- * Wraps a function only when runtime scenario interception is active.
- * @internal
- */
-export function createRuntimeWrappedFunction<
-  TFunction extends UnknownFunction,
->(options: {
-  /**
-   * Original implementation that may be replaced by an intercepted wrapper.
-   */
-  implementation: TFunction;
-  /**
-   * Factory that produces the intercepted wrapper for the implementation.
-   */
-  createWrapper: (
-    implementation: TFunction,
-    wrappedOptions: WrappedFunctionOptions,
-  ) => TFunction;
-  /**
-   * Serialized identifier for the wrapped target.
-   */
-  target: SerializedTarget;
-  /**
-   * Resolves the current runtime scenario from async context and cache.
-   */
-  resolveRuntimeScenario: () => RuntimeScenario | undefined;
-  /**
-   * Creates typed errors for `throw-factory` scenario actions.
-   */
-  createFactoryError: (factoryName: string, input: unknown) => Error;
-}): TFunction {
-  options.resolveRuntimeScenario();
-
-  return options.createWrapper(options.implementation, {
-    resolveRuntimeScenario: options.resolveRuntimeScenario,
-    target: options.target,
-    createFactoryError: options.createFactoryError,
-  });
-}
-
-/**
  * Wraps a synchronous function with scenario interception behavior.
  * @internal
  */
@@ -195,13 +155,16 @@ export function createWrappedService<
         return wrappedMethod;
       }
 
-      const nextWrappedMethod = createRuntimeWrappedFunction({
-        implementation: value.bind(options.implementation),
-        createWrapper: options.createWrapper,
-        resolveRuntimeScenario: options.resolveRuntimeScenario,
-        target: targetRule,
-        createFactoryError: options.createFactoryError,
-      });
+      options.resolveRuntimeScenario();
+
+      const nextWrappedMethod = options.createWrapper(
+        value.bind(options.implementation),
+        {
+          resolveRuntimeScenario: options.resolveRuntimeScenario,
+          target: targetRule,
+          createFactoryError: options.createFactoryError,
+        },
+      );
 
       wrappedMethods.set(property, nextWrappedMethod);
 
