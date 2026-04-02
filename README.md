@@ -9,8 +9,25 @@ It lets you save a typed scenario as JSON, activate that scenario for a request 
 | Package                                                          | Purpose                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [`definitely-fine`](./packages/definitely-fine/README.md)        | Core scenario builder, persisted JSON storage, and runtime wrappers                        |
+| [`@definitely-fine/hono`](./packages/hono/README.md)             | Hono helpers for propagating scenario ids through middleware and route handlers            |
 | [`@definitely-fine/nextjs`](./packages/nextjs/README.md)         | Next.js helpers for propagating scenario ids through route handlers and server actions     |
 | [`@definitely-fine/playwright`](./packages/playwright/README.md) | Playwright helpers for creating browser contexts and pages with the active scenario header |
+
+## Important
+
+> [!IMPORTANT]
+> Disable interception in production unless you explicitly want scenario-driven behavior there.
+>
+> The core runtime supports `createRuntime({ enabled: false })`, which makes wrapped functions and services fall through to the original implementation even if a scenario id is present.
+> Framework adapters such as `@definitely-fine/nextjs` and `@definitely-fine/hono` still read the scenario header, so production apps should normally disable the core runtime and may also choose to skip installing those wrappers or middleware entirely.
+
+```ts
+import { createRuntime } from "definitely-fine";
+
+const runtime = createRuntime({
+  enabled: process.env.NODE_ENV !== "production",
+});
+```
 
 ## How It Works
 
@@ -110,6 +127,7 @@ const runtime = createRuntime({ adapter });
 ## Usage By Package
 
 - Core package docs: [`packages/definitely-fine/README.md`](./packages/definitely-fine/README.md)
+- Hono integration docs: [`packages/hono/README.md`](./packages/hono/README.md)
 - Next.js integration docs: [`packages/nextjs/README.md`](./packages/nextjs/README.md)
 - Playwright integration docs: [`packages/playwright/README.md`](./packages/playwright/README.md)
 
