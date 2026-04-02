@@ -311,7 +311,6 @@ export function createRuntime<TContract extends SutContract>(
   const loadRuntimeScenario = createRuntimeScenarioLoader({
     adapter,
     cache: options.cache,
-    errorFactories: options.errorFactories ?? {},
   });
   function resolveRuntimeScenario() {
     const scenarioId = getRuntimeScenarioId();
@@ -324,8 +323,6 @@ export function createRuntime<TContract extends SutContract>(
       name: TFunctionName,
       implementation: ContractFunction<TContract, TFunctionName>,
     ): ContractFunction<TContract, TFunctionName> {
-      resolveRuntimeScenario();
-
       return createWrappedSyncFunction(implementation, {
         factoryErrorService,
         resolveRuntimeScenario,
@@ -336,8 +333,6 @@ export function createRuntime<TContract extends SutContract>(
       name: TFunctionName,
       implementation: ContractFunction<TContract, TFunctionName>,
     ): ContractFunction<TContract, TFunctionName> {
-      resolveRuntimeScenario();
-
       return createWrappedAsyncFunction(implementation, {
         factoryErrorService,
         resolveRuntimeScenario,
@@ -356,8 +351,6 @@ export function createRuntime<TContract extends SutContract>(
         TMethodName
       >,
     ): ContractServiceMethod<TContract, TServiceName, TMethodName> {
-      resolveRuntimeScenario();
-
       return createWrappedSyncFunction(implementation, {
         factoryErrorService,
         resolveRuntimeScenario,
@@ -376,8 +369,6 @@ export function createRuntime<TContract extends SutContract>(
         TMethodName
       >,
     ): ContractServiceMethod<TContract, TServiceName, TMethodName> {
-      resolveRuntimeScenario();
-
       return createWrappedAsyncFunction(implementation, {
         factoryErrorService,
         resolveRuntimeScenario,

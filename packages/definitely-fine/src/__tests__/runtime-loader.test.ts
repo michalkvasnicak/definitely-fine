@@ -41,7 +41,6 @@ describe("runtime loader", () => {
       const loadRuntimeScenario = createRuntimeScenarioLoader({
         adapter,
         cache: { policy: "ttl", ttlMs: 1 },
-        errorFactories: {},
       });
       const runtimeScenario = loadRuntimeScenario("scenario-1");
 

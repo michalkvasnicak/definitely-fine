@@ -164,8 +164,6 @@ export function createWrappedService<
         return wrappedMethod;
       }
 
-      options.resolveRuntimeScenario();
-
       const nextWrappedMethod = options.createWrapper(
         value.bind(options.implementation),
         {
