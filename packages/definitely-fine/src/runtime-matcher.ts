@@ -5,10 +5,18 @@ import type {
 } from "./types.js";
 
 type RuntimeTargetCounters = Map<string, Map<string, number>>;
+/**
+ * Internal scope key for isolating scenario call counters.
+ * @internal
+ */
 export type RuntimeTargetCounterScope = {
   readonly counterScope: symbol;
 };
 
+/**
+ * Internal result for matching a runtime target against scenario rules.
+ * @internal
+ */
 export type RuntimeRuleMatch = {
   callNumber: number;
   rule: SerializedRule | undefined;
@@ -26,6 +34,10 @@ const runtimeTargetCounters = new Map<
   RuntimeTargetCounters
 >();
 
+/**
+ * Creates an isolated counter scope for runtime target matching.
+ * @internal
+ */
 export function createRuntimeTargetCounterScope(): RuntimeTargetCounterScope {
   return { counterScope: Symbol("runtime-target-counter-scope") };
 }
@@ -105,6 +117,10 @@ function incrementTargetCounter(
   return nextCallNumber;
 }
 
+/**
+ * Checks whether a scenario contains any rule for a target.
+ * @internal
+ */
 export function hasScenarioRuleForTarget(
   scenario: SerializedScenario | undefined,
   target: SerializedTarget,
@@ -116,6 +132,10 @@ export function hasScenarioRuleForTarget(
   return scenario.rules.some((rule) => isSameTarget(rule.target, target));
 }
 
+/**
+ * Resolves the next matching rule for a target call.
+ * @internal
+ */
 export function resolveRuntimeRuleMatch(
   options: RuntimeRuleMatchOptions,
 ): RuntimeRuleMatch {
@@ -134,6 +154,10 @@ export function resolveRuntimeRuleMatch(
   return { callNumber, rule };
 }
 
+/**
+ * Clears all internal runtime target counters.
+ * @internal
+ */
 export function resetRuntimeTargetCounters(): void {
   runtimeTargetCounters.clear();
 }

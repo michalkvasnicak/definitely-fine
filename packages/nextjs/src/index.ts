@@ -1,6 +1,10 @@
 import { runWithRuntimeScenarioContext } from "definitely-fine";
 import { headers } from "next/headers";
 
+/**
+ * Header name used to carry the active definitely-fine scenario id.
+ * @public
+ */
 export const DEFINITELY_FINE_SCENARIO_HEADER = "x-definitely-fine-scenario-id";
 
 /**

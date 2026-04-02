@@ -14,6 +14,10 @@ import type { IScenarioStorageAdapter } from "../interfaces/IScenarioStorageAdap
 import { getScenarioFilePath } from "../utils/get-scenario-file-path.js";
 import type { SerializedRule, SerializedScenario } from "../../types.js";
 
+/**
+ * Options for the built-in JSON scenario storage adapter.
+ * @public
+ */
 export type JsonScenarioStorageAdapterOptions = {
   directory?: string;
 };
@@ -105,6 +109,19 @@ function isPathInsideDirectory(path: string, directory: string): boolean {
   );
 }
 
+/**
+ * Resolves the default directory used by the built-in JSON scenario adapter.
+ * @public
+ *
+ * @example
+ * ```ts
+ * import { resolveJsonScenarioStorageAdapterDirectory } from "definitely-fine";
+ *
+ * const directory = resolveJsonScenarioStorageAdapterDirectory({
+ *   directory: ".definitely-fine",
+ * });
+ * ```
+ */
 export function resolveJsonScenarioStorageAdapterDirectory(
   options: ResolveJsonScenarioStorageAdapterDirectoryOptions,
 ): string {
@@ -285,6 +302,7 @@ function loadSerializedScenario(
  *   directory: ".definitely-fine",
  * });
  * ```
+ * @public
  */
 export class JsonScenarioStorageAdapter implements IScenarioStorageAdapter {
   readonly directory: string;

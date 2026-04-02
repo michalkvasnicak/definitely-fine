@@ -114,6 +114,7 @@ export type {
  *   adapter: customAdapter,
  * });
  * ```
+ * @public
  */
 export type ScenarioOptions =
   | {
@@ -161,6 +162,7 @@ type RuntimeOptionsBase<TContract extends SutContract> = {
  *   cache: { policy: "cache-forever" },
  * });
  * ```
+ * @public
  */
 export type RuntimeOptions<TContract extends SutContract> =
   RuntimeOptionsBase<TContract> &

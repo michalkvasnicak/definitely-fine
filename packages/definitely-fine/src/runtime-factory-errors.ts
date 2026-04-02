@@ -12,6 +12,10 @@ function hasRuntimeFactory<TContract extends SutContract>(
   return factoryName in errorFactories;
 }
 
+/**
+ * Creates the internal resolver used to materialize configured error factories.
+ * @internal
+ */
 export function createFactoryErrorResolver<TContract extends SutContract>(
   errorFactories: ErrorFactoryRegistry<TContract> | undefined,
 ): (factoryName: string, input: unknown) => Error {

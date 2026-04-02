@@ -149,6 +149,7 @@ describe("eslint config", () => {
       [
         "/**",
         " *",
+        " * @public",
         " */",
         "export function emptyDescriptionDemo() {",
         "  return 1;",
@@ -169,6 +170,10 @@ describe("eslint config", () => {
         "/**",
         " * Describes the documented demo.",
         " * @public",
+        " * @example",
+        " * ```ts",
+        " * documentedDemo();",
+        " * ```",
         " */",
         "export function documentedDemo() {",
         "  return 1;",
@@ -179,57 +184,51 @@ describe("eslint config", () => {
     expect(result.status, result.stdout + result.stderr).toBe(0);
   });
 
-  it("rejects exported function declarations without a public or internal access tag", () => {
+  it("rejects exported declarations without a public or internal access tag", () => {
     const result = lintSnippet(
-      "packages/definitely-fine/src/index.ts",
+      "packages/definitely-fine/src/adapter-resolution.ts",
       [
         "/**",
         " * Describes the missing access-tag demo.",
         " */",
-        "export function missingAccessTagDemo() {",
-        "  return 1;",
-        "}",
+        'export type MissingAccessTagDemo = "value";',
       ].join("\n") + "\n",
     );
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toContain(
-      "Exported entrypoint API docs must include exactly one of @public or @internal",
+      "Exported declarations must include exactly one of @public or @internal",
     );
   });
 
-  it("rejects exported function declarations with both public and internal access tags", () => {
+  it("rejects exported declarations with both public and internal access tags", () => {
     const result = lintSnippet(
-      "packages/definitely-fine/src/index.ts",
+      "packages/definitely-fine/src/adapter-resolution.ts",
       [
         "/**",
         " * Describes the conflicting access-tag demo.",
         " * @public",
         " * @internal",
         " */",
-        "export function conflictingAccessTagDemo() {",
-        "  return 1;",
-        "}",
+        'export type ConflictingAccessTagDemo = "value";',
       ].join("\n") + "\n",
     );
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toContain(
-      "Exported entrypoint API docs must include exactly one of @public or @internal",
+      "Exported declarations must include exactly one of @public or @internal",
     );
   });
 
-  it("allows exported function declarations with exactly one internal access tag", () => {
+  it("allows exported declarations with exactly one internal access tag", () => {
     const result = lintSnippet(
-      "packages/definitely-fine/src/index.ts",
+      "packages/definitely-fine/src/adapter-resolution.ts",
       [
         "/**",
         " * Describes the internal access-tag demo.",
         " * @internal",
         " */",
-        "export function internalAccessTagDemo() {",
-        "  return 1;",
-        "}",
+        'export type InternalAccessTagDemo = "value";',
       ].join("\n") + "\n",
     );
 
@@ -253,7 +252,7 @@ describe("eslint config", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toContain(
-      "Exported entrypoint API docs must not use @param-style tags",
+      "Exported API docs must not use @param-style tags",
     );
   });
 
@@ -296,16 +295,56 @@ describe("eslint config", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toContain(
-      "Exported entrypoint API docs must not use @param-style tags",
+      "Exported API docs must not use @param-style tags",
     );
   });
 
-  it("allows undocumented exported helpers outside public package entrypoints", () => {
+  it("rejects public exported functions without examples", () => {
+    const result = lintSnippet(
+      "packages/definitely-fine/src/index.ts",
+      [
+        "/**",
+        " * Describes the missing example demo.",
+        " * @public",
+        " */",
+        "export function missingExampleDemo() {",
+        "  return 1;",
+        "}",
+      ].join("\n") + "\n",
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toContain(
+      "Missing JSDoc @example declaration",
+    );
+  });
+
+  it("allows internal exported helpers outside public package entrypoints", () => {
     const result = lintSnippet(
       "packages/definitely-fine/src/runtime-loader.ts",
-      ["export function undocumentedHelper() {", "  return 1;", "}"].join(
-        "\n",
-      ) + "\n",
+      [
+        "/**",
+        " * Describes the internal helper.",
+        " * @internal",
+        " */",
+        "export function documentedHelper() {",
+        "  return 1;",
+        "}",
+      ].join("\n") + "\n",
+    );
+
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  });
+
+  it("allows internal exported declarations without descriptions", () => {
+    const result = lintSnippet(
+      "packages/definitely-fine/src/adapter-resolution.ts",
+      [
+        "/**",
+        " * @internal",
+        " */",
+        'export type InternalUndescribedDemo = "value";',
+      ].join("\n") + "\n",
     );
 
     expect(result.status, result.stdout + result.stderr).toBe(0);

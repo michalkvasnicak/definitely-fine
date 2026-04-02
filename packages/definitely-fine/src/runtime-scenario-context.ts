@@ -7,6 +7,7 @@ const runtimeScenarioContextStorage =
 
 /**
  * Runs a callback inside a request-scoped runtime scenario context.
+ * @public
  *
  * @example
  * ```ts
@@ -24,6 +25,7 @@ export function runWithRuntimeScenarioContext<TResult>(
 
 /**
  * Returns the active runtime scenario id for the current async scope.
+ * @public
  *
  * @example
  * ```ts

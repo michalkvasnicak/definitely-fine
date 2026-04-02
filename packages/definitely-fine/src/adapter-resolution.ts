@@ -5,6 +5,10 @@ type ScenarioStorageSelectionInput = {
   directory?: string;
 };
 
+/**
+ * Internal normalization result for runtime and scenario storage options.
+ * @internal
+ */
 export type ScenarioStorageSelection =
   | {
       kind: "adapter";
@@ -19,6 +23,10 @@ export type ScenarioStorageSelection =
       kind: "missing";
     };
 
+/**
+ * Normalizes storage options into an adapter, directory, or missing state.
+ * @internal
+ */
 export function resolveScenarioStorageSelection(
   options: ScenarioStorageSelectionInput,
 ): ScenarioStorageSelection {

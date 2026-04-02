@@ -5,10 +5,18 @@ import {
 } from "./services/impls/JsonScenarioStorageAdapter.js";
 import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
+/**
+ * Legacy file adapter options for the built-in JSON storage adapter.
+ * @internal
+ */
 export type FileScenarioAdapterOptions = {
   directory?: string;
 };
 
+/**
+ * Resolves the legacy file adapter directory.
+ * @internal
+ */
 export function resolveFileScenarioAdapterDirectory(
   options: JsonScenarioStorageAdapterOptions & { moduleUrl?: string },
 ): string {
@@ -29,6 +37,7 @@ export function resolveFileScenarioAdapterDirectory(
  * const explicitAdapter = createFileScenarioAdapter({ directory: ".definitely-fine" });
  * const defaultAdapter = createFileScenarioAdapter({});
  * ```
+ * @internal
  */
 export function createFileScenarioAdapter(
   options: FileScenarioAdapterOptions,

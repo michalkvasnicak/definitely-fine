@@ -177,6 +177,10 @@ function isRuntimeScenarioCacheFresh(
   return Date.now() - cacheEntry.loadedAt < cacheOptions.ttlMs;
 }
 
+/**
+ * Creates the internal scenario loader used by runtime wrappers.
+ * @internal
+ */
 export function createRuntimeScenarioLoader<TContract extends SutContract>(
   options: RuntimeLoadOptions<TContract>,
 ): (scenarioId: string | undefined) => SerializedScenario | undefined {

@@ -20,6 +20,10 @@ type WrappedFunctionOptions = {
   createFactoryError: (factoryName: string, input: unknown) => Error;
 };
 
+/**
+ * Wraps a function only when runtime scenario interception is active.
+ * @internal
+ */
 export function createRuntimeWrappedFunction<
   TFunction extends UnknownFunction,
 >(options: {
@@ -60,6 +64,10 @@ export function createRuntimeWrappedFunction<
   });
 }
 
+/**
+ * Wraps a synchronous function with scenario interception behavior.
+ * @internal
+ */
 export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
   implementation: TFunction,
   options: WrappedFunctionOptions,
@@ -103,6 +111,10 @@ export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
   });
 }
 
+/**
+ * Wraps an async function with scenario interception behavior.
+ * @internal
+ */
 export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
   implementation: TFunction,
   options: WrappedFunctionOptions,
@@ -152,6 +164,10 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
   });
 }
 
+/**
+ * Wraps each callable method on a service with scenario interception behavior.
+ * @internal
+ */
 export function createWrappedService<
   TService extends ServiceContract,
 >(options: {

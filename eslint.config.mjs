@@ -36,6 +36,26 @@ const TYPESCRIPT_RESTRICTED_SYNTAX_RULE = [
   },
 ];
 
+const EXPORTED_DECLARATION_CONTEXTS = [
+  "ClassDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+  "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+  "TSInterfaceDeclaration[parent.type='ExportNamedDeclaration']",
+  "TSTypeAliasDeclaration[parent.type='ExportNamedDeclaration']",
+  "VariableDeclaration[parent.type='ExportNamedDeclaration']",
+  "TSEnumDeclaration[parent.type='ExportNamedDeclaration']",
+];
+
+const EXPORTED_DECLARATION_JSDOC_CONTEXTS = [
+  "ExportNamedDeclaration:has(> ClassDeclaration)",
+  "ExportNamedDeclaration:has(> FunctionDeclaration)",
+  "ExportNamedDeclaration:has(> TSInterfaceDeclaration)",
+  "ExportNamedDeclaration:has(> TSTypeAliasDeclaration)",
+  "ExportNamedDeclaration:has(> VariableDeclaration)",
+  "ExportNamedDeclaration:has(> TSEnumDeclaration)",
+  "ExportDefaultDeclaration:has(> ClassDeclaration)",
+  "ExportDefaultDeclaration:has(> FunctionDeclaration)",
+];
+
 export default defineConfig(
   {
     ignores: [
@@ -128,25 +148,48 @@ export default defineConfig(
     },
   },
   {
-    files: ["packages/*/src/index.{ts,mts,cts}"],
+    files: ["packages/*/src/**/*.{ts,mts,cts}"],
+    ignores: ["packages/*/src/**/*.d.ts", "packages/*/src/**/__tests__/**"],
     rules: {
       "jsdoc/require-jsdoc": [
         "error",
         {
-          publicOnly: {
-            ancestorsOnly: true,
-            cjs: false,
-            esm: true,
-            window: false,
+          contexts: EXPORTED_DECLARATION_JSDOC_CONTEXTS,
+          require: {
+            ArrowFunctionExpression: false,
+            ClassDeclaration: false,
+            ClassExpression: false,
+            FunctionDeclaration: false,
+            FunctionExpression: false,
+            MethodDefinition: false,
           },
         },
       ],
       "jsdoc/require-description": [
         "error",
         {
+          contexts: EXPORTED_DECLARATION_JSDOC_CONTEXTS.map((context) => {
+            return {
+              comment: "JsdocBlock:has(JsdocTag[tag=public])",
+              context,
+            };
+          }),
+        },
+      ],
+      "jsdoc/require-example": [
+        "error",
+        {
           contexts: [
-            "ExportNamedDeclaration > FunctionDeclaration",
-            "ExportDefaultDeclaration > FunctionDeclaration",
+            {
+              comment: "JsdocBlock:has(JsdocTag[tag=public])",
+              context:
+                "ClassDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+            },
+            {
+              comment: "JsdocBlock:has(JsdocTag[tag=public])",
+              context:
+                "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+            },
           ],
         },
       ],
@@ -155,27 +198,35 @@ export default defineConfig(
         "error",
         {
           contexts: [
+            ...EXPORTED_DECLARATION_CONTEXTS.flatMap((context) => {
+              return [
+                {
+                  comment:
+                    "JsdocBlock:not(*:has(JsdocTag[tag=/public|internal/]))",
+                  context,
+                  message:
+                    "Exported declarations must include exactly one of @public or @internal.",
+                },
+                {
+                  comment:
+                    "JsdocBlock:has(JsdocTag[tag=public]):has(JsdocTag[tag=internal])",
+                  context,
+                  message:
+                    "Exported declarations must include exactly one of @public or @internal.",
+                },
+              ];
+            }),
             {
-              comment: "JsdocBlock:not(*:has(JsdocTag[tag=/public|internal/]))",
+              comment: "JsdocBlock:has(JsdocTag[tag=/^(param|arg|argument)$/])",
               context:
-                "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
-              message:
-                "Exported entrypoint API docs must include exactly one of @public or @internal.",
-            },
-            {
-              comment:
-                "JsdocBlock:has(JsdocTag[tag=public]):has(JsdocTag[tag=internal])",
-              context:
-                "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
-              message:
-                "Exported entrypoint API docs must include exactly one of @public or @internal.",
+                "ClassDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
+              message: "Exported API docs must not use @param-style tags.",
             },
             {
               comment: "JsdocBlock:has(JsdocTag[tag=/^(param|arg|argument)$/])",
               context:
                 "FunctionDeclaration[parent.type=/ExportNamedDeclaration|ExportDefaultDeclaration/]",
-              message:
-                "Exported entrypoint API docs must not use @param-style tags.",
+              message: "Exported API docs must not use @param-style tags.",
             },
           ],
         },

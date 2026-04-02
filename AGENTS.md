@@ -30,6 +30,14 @@
 - Add TSDoc commentaries to public API functions, and include at least one example usage block in each commentary so generated docs stay useful. Internal-only functions do not need TSDoc.
 - Do not restate parameter types inside TSDoc comments; rely on the TypeScript signature for type information.
 
+## TypeScript Documentation
+
+- Every exported declaration should be explicitly marked with exactly one of `@public` or `@internal` so the intended API surface is obvious in both source and generated docs.
+- Require descriptive prose only for `@public` exports; internal exports may use minimal documentation when the access tag alone is sufficient.
+- Require at least one `@example` block on each public exported function or class so usage is visible without reading tests or implementation details.
+- Prefer documenting TypeScript exports at the declaration site instead of relying on barrel re-exports to communicate visibility or API intent.
+- Do not use `@param`, `@arg`, or duplicated type annotations in TSDoc for TypeScript code; let the TypeScript signature carry parameter and type information.
+
 ## Service Structure
 
 - Place service contracts in `services/interfaces/` and concrete implementations in `services/impls/` so dependency direction stays explicit and enforceable.
