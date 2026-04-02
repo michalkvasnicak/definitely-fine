@@ -4,17 +4,7 @@ import type {
   SerializedTarget,
 } from "./types.js";
 
-type RuntimeTargetCounters = Map<string, Map<string, number>>;
-/**
- * Internal scope key for isolating scenario call counters.
- * @internal
- */
-export type RuntimeTargetCounterScope = {
-  /**
-   * Unique symbol used to isolate counter maps between runtime instances.
-   */
-  readonly counterScope: symbol;
-};
+type RuntimeTargetCounters = Map<string, number>;
 
 /**
  * Internal result for matching a runtime target against scenario rules.
@@ -33,14 +23,6 @@ export type RuntimeRuleMatch = {
 
 type RuntimeRuleMatchOptions = {
   /**
-   * Counter scope that keeps per-runtime call tracking separate.
-   */
-  counterScope: RuntimeTargetCounterScope;
-  /**
-   * Scenario id currently being evaluated.
-   */
-  scenarioId: string;
-  /**
    * Persisted scenario document containing candidate rules.
    */
   scenario: SerializedScenario;
@@ -50,17 +32,54 @@ type RuntimeRuleMatchOptions = {
   target: SerializedTarget;
 };
 
-const runtimeTargetCounters = new Map<
-  RuntimeTargetCounterScope,
-  RuntimeTargetCounters
->();
+type RuntimeRuleResolutionOptions = RuntimeRuleMatchOptions & {
+  /**
+   * Per-target call counters held by the runtime scenario state.
+   */
+  targetCounters: RuntimeTargetCounters;
+};
 
 /**
- * Creates an isolated counter scope for runtime target matching.
+ * Reusable runtime scenario state bound to a single scenario id.
  * @internal
  */
-export function createRuntimeTargetCounterScope(): RuntimeTargetCounterScope {
-  return { counterScope: Symbol("runtime-target-counter-scope") };
+export class RuntimeScenario {
+  /**
+   * Stable identifier for the runtime scenario state.
+   */
+  readonly id: string;
+
+  #scenario: SerializedScenario | undefined;
+  #targetCounters: RuntimeTargetCounters = new Map();
+
+  constructor(scenarioId: string, scenario: SerializedScenario | undefined) {
+    this.id = scenarioId;
+    this.#scenario = scenario;
+  }
+
+  /**
+   * Replaces the currently loaded persisted scenario document.
+   * @internal
+   */
+  setSerializedScenario(scenario: SerializedScenario | undefined): void {
+    this.#scenario = scenario;
+  }
+
+  /**
+   * Resolves the next matching rule for a target call, if this scenario has any.
+   * @internal
+   */
+  resolveRuleMatch(target: SerializedTarget): RuntimeRuleMatch | undefined {
+    if (!this.#scenario || !hasScenarioRuleForTarget(this.#scenario, target)) {
+      return undefined;
+    }
+
+    return resolveRuntimeRuleMatch({
+      scenario: this.#scenario,
+      target,
+      targetCounters: this.#targetCounters,
+    });
+  }
 }
 
 function getTargetKey(target: SerializedTarget): string {
@@ -90,50 +109,14 @@ function isSameTarget(
   return false;
 }
 
-function getRuntimeTargetCounters(
-  counterScope: RuntimeTargetCounterScope,
-): RuntimeTargetCounters {
-  const existingCounters = runtimeTargetCounters.get(counterScope);
-
-  if (existingCounters) {
-    return existingCounters;
-  }
-
-  const createdCounters: RuntimeTargetCounters = new Map();
-
-  runtimeTargetCounters.set(counterScope, createdCounters);
-
-  return createdCounters;
-}
-
-function getScenarioTargetCounters(
-  counterScope: RuntimeTargetCounterScope,
-  scenarioId: string,
-): Map<string, number> {
-  const runtimeCounters = getRuntimeTargetCounters(counterScope);
-  const existingCounters = runtimeCounters.get(scenarioId);
-
-  if (existingCounters) {
-    return existingCounters;
-  }
-
-  const createdCounters = new Map<string, number>();
-
-  runtimeCounters.set(scenarioId, createdCounters);
-
-  return createdCounters;
-}
-
 function incrementTargetCounter(
-  counterScope: RuntimeTargetCounterScope,
-  scenarioId: string,
+  targetCounters: RuntimeTargetCounters,
   target: SerializedTarget,
 ): number {
-  const scenarioCounters = getScenarioTargetCounters(counterScope, scenarioId);
   const targetKey = getTargetKey(target);
-  const nextCallNumber = (scenarioCounters.get(targetKey) ?? 0) + 1;
+  const nextCallNumber = (targetCounters.get(targetKey) ?? 0) + 1;
 
-  scenarioCounters.set(targetKey, nextCallNumber);
+  targetCounters.set(targetKey, nextCallNumber);
 
   return nextCallNumber;
 }
@@ -157,12 +140,11 @@ export function hasScenarioRuleForTarget(
  * Resolves the next matching rule for a target call.
  * @internal
  */
-export function resolveRuntimeRuleMatch(
-  options: RuntimeRuleMatchOptions,
+function resolveRuntimeRuleMatch(
+  options: RuntimeRuleResolutionOptions,
 ): RuntimeRuleMatch {
   const callNumber = incrementTargetCounter(
-    options.counterScope,
-    options.scenarioId,
+    options.targetCounters,
     options.target,
   );
   const rule = options.scenario.rules.find((candidate) => {
@@ -173,12 +155,4 @@ export function resolveRuntimeRuleMatch(
   });
 
   return { callNumber, rule };
-}
-
-/**
- * Clears all internal runtime target counters.
- * @internal
- */
-export function resetRuntimeTargetCounters(): void {
-  runtimeTargetCounters.clear();
 }

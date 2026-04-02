@@ -1,39 +1,19 @@
-import {
-  hasScenarioRuleForTarget,
-  resolveRuntimeRuleMatch,
-  type RuntimeTargetCounterScope,
-} from "./runtime-matcher.js";
+import { type RuntimeScenario } from "./runtime-matcher.js";
 import type {
   ServiceContract,
-  SerializedScenario,
   SerializedTarget,
   UnknownFunction,
 } from "./types.js";
 
-type RuntimeScenarioResolution = {
-  /**
-   * Currently active runtime scenario id from async context.
-   */
-  scenarioId: string | undefined;
-  /**
-   * Persisted scenario loaded for the active scenario id.
-   */
-  scenario: SerializedScenario | undefined;
-};
-
 type WrappedFunctionOptions = {
   /**
-   * Counter scope used to track call numbers for the wrapped target.
+   * Reusable runtime scenario state for the active scenario id.
    */
-  counterScope: RuntimeTargetCounterScope;
+  resolveRuntimeScenario: () => RuntimeScenario | undefined;
   /**
    * Serialized function or service-method target identifier.
    */
   target: SerializedTarget;
-  /**
-   * Resolves the current runtime scenario from async context and cache.
-   */
-  resolveRuntimeScenario: () => RuntimeScenarioResolution;
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
@@ -59,17 +39,13 @@ export function createRuntimeWrappedFunction<
     wrappedOptions: WrappedFunctionOptions,
   ) => TFunction;
   /**
-   * Counter scope used to track call order.
-   */
-  counterScope: RuntimeTargetCounterScope;
-  /**
    * Serialized identifier for the wrapped target.
    */
   target: SerializedTarget;
   /**
    * Resolves the current runtime scenario from async context and cache.
    */
-  resolveRuntimeScenario: () => RuntimeScenarioResolution;
+  resolveRuntimeScenario: () => RuntimeScenario | undefined;
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
@@ -78,9 +54,8 @@ export function createRuntimeWrappedFunction<
   options.resolveRuntimeScenario();
 
   return options.createWrapper(options.implementation, {
-    counterScope: options.counterScope,
-    target: options.target,
     resolveRuntimeScenario: options.resolveRuntimeScenario,
+    target: options.target,
     createFactoryError: options.createFactoryError,
   });
 }
@@ -95,34 +70,27 @@ export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const { scenario, scenarioId } = options.resolveRuntimeScenario();
+      const runtimeScenario = options.resolveRuntimeScenario();
 
-      if (!scenarioId) {
+      if (!runtimeScenario) {
         return Reflect.apply(target, thisArg, args);
       }
 
-      if (scenario && hasScenarioRuleForTarget(scenario, options.target)) {
-        const match = resolveRuntimeRuleMatch({
-          counterScope: options.counterScope,
-          scenarioId,
-          scenario,
-          target: options.target,
-        });
+      const match = runtimeScenario.resolveRuleMatch(options.target);
 
-        if (match.rule?.action.kind === "return") {
-          return match.rule.action.value;
-        }
+      if (match?.rule?.action.kind === "return") {
+        return match.rule.action.value;
+      }
 
-        if (match.rule?.action.kind === "throw-message") {
-          throw new Error(match.rule.action.message);
-        }
+      if (match?.rule?.action.kind === "throw-message") {
+        throw new Error(match.rule.action.message);
+      }
 
-        if (match.rule?.action.kind === "throw-factory") {
-          throw options.createFactoryError(
-            match.rule.action.factory,
-            match.rule.action.input,
-          );
-        }
+      if (match?.rule?.action.kind === "throw-factory") {
+        throw options.createFactoryError(
+          match.rule.action.factory,
+          match.rule.action.input,
+        );
       }
 
       return Reflect.apply(target, thisArg, args);
@@ -140,39 +108,32 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const { scenario, scenarioId } = options.resolveRuntimeScenario();
+      const runtimeScenario = options.resolveRuntimeScenario();
 
-      if (!scenarioId) {
+      if (!runtimeScenario) {
         return Reflect.apply(target, thisArg, args);
       }
 
-      if (scenario && hasScenarioRuleForTarget(scenario, options.target)) {
-        const match = resolveRuntimeRuleMatch({
-          counterScope: options.counterScope,
-          scenarioId,
-          scenario,
-          target: options.target,
-        });
+      const match = runtimeScenario.resolveRuleMatch(options.target);
 
-        if (match.rule?.action.kind === "return") {
-          return Promise.resolve(match.rule.action.value);
-        }
+      if (match?.rule?.action.kind === "return") {
+        return Promise.resolve(match.rule.action.value);
+      }
 
-        if (match.rule?.action.kind === "throw-message") {
-          return Promise.reject(new Error(match.rule.action.message));
-        }
+      if (match?.rule?.action.kind === "throw-message") {
+        return Promise.reject(new Error(match.rule.action.message));
+      }
 
-        if (match.rule?.action.kind === "throw-factory") {
-          try {
-            return Promise.reject(
-              options.createFactoryError(
-                match.rule.action.factory,
-                match.rule.action.input,
-              ),
-            );
-          } catch (error) {
-            return Promise.reject(error);
-          }
+      if (match?.rule?.action.kind === "throw-factory") {
+        try {
+          return Promise.reject(
+            options.createFactoryError(
+              match.rule.action.factory,
+              match.rule.action.input,
+            ),
+          );
+        } catch (error) {
+          return Promise.reject(error);
         }
       }
 
@@ -200,10 +161,6 @@ export function createWrappedService<
     wrappedOptions: WrappedFunctionOptions,
   ) => TFunction;
   /**
-   * Counter scope used to track per-method call numbers.
-   */
-  counterScope: RuntimeTargetCounterScope;
-  /**
    * Contract service name represented by the wrapped instance.
    */
   service: string;
@@ -214,7 +171,7 @@ export function createWrappedService<
   /**
    * Resolves the current runtime scenario from async context and cache.
    */
-  resolveRuntimeScenario: () => RuntimeScenarioResolution;
+  resolveRuntimeScenario: () => RuntimeScenario | undefined;
 }): TService {
   const wrappedMethods = new Map<string, UnknownFunction>();
 
@@ -241,7 +198,6 @@ export function createWrappedService<
       const nextWrappedMethod = createRuntimeWrappedFunction({
         implementation: value.bind(options.implementation),
         createWrapper: options.createWrapper,
-        counterScope: options.counterScope,
         resolveRuntimeScenario: options.resolveRuntimeScenario,
         target: targetRule,
         createFactoryError: options.createFactoryError,

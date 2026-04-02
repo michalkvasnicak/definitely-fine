@@ -13,7 +13,6 @@ import { getRuntimeScenarioId } from "./runtime-scenario-context.js";
 import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
 import { JsonScenarioStorageAdapter } from "./services/impls/JsonScenarioStorageAdapter.js";
 import { ScenarioBuilderService } from "./services/impls/ScenarioBuilderService.js";
-import { createRuntimeTargetCounterScope } from "./runtime-matcher.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
 import { createFactoryErrorResolver } from "./runtime-factory-errors.js";
 import { createRuntimeScenarioLoader } from "./runtime-loader.js";
@@ -307,7 +306,6 @@ export function createRuntime<TContract extends SutContract>(
           directory: storageSelection.directory,
         });
 
-  const counterScope = createRuntimeTargetCounterScope();
   const createFactoryError = createFactoryErrorResolver(options.errorFactories);
   const loadRuntimeScenario = createRuntimeScenarioLoader({
     adapter,
@@ -317,10 +315,7 @@ export function createRuntime<TContract extends SutContract>(
   function resolveRuntimeScenario() {
     const scenarioId = getRuntimeScenarioId();
 
-    return {
-      scenarioId,
-      scenario: loadRuntimeScenario(scenarioId),
-    };
+    return loadRuntimeScenario(scenarioId);
   }
 
   return {
@@ -332,7 +327,6 @@ export function createRuntime<TContract extends SutContract>(
         implementation,
         createWrapper: createWrappedSyncFunction,
         createFactoryError,
-        counterScope,
         resolveRuntimeScenario,
         target: { kind: "function", function: name },
       });
@@ -345,7 +339,6 @@ export function createRuntime<TContract extends SutContract>(
         implementation,
         createWrapper: createWrappedAsyncFunction,
         createFactoryError,
-        counterScope,
         resolveRuntimeScenario,
         target: { kind: "function", function: name },
       });
@@ -366,7 +359,6 @@ export function createRuntime<TContract extends SutContract>(
         implementation,
         createWrapper: createWrappedSyncFunction,
         createFactoryError,
-        counterScope,
         resolveRuntimeScenario,
         target: { kind: "service-method", method, service },
       });
@@ -387,7 +379,6 @@ export function createRuntime<TContract extends SutContract>(
         implementation,
         createWrapper: createWrappedAsyncFunction,
         createFactoryError,
-        counterScope,
         resolveRuntimeScenario,
         target: { kind: "service-method", method, service },
       });
@@ -400,7 +391,6 @@ export function createRuntime<TContract extends SutContract>(
         implementation,
         createWrapper: createWrappedSyncFunction,
         createFactoryError,
-        counterScope,
         service,
         resolveRuntimeScenario,
       });
@@ -413,7 +403,6 @@ export function createRuntime<TContract extends SutContract>(
         implementation,
         createWrapper: createWrappedAsyncFunction,
         createFactoryError,
-        counterScope,
         service,
         resolveRuntimeScenario,
       });

@@ -1,4 +1,5 @@
 import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
+import { RuntimeScenario } from "./runtime-matcher.js";
 import type {
   ErrorFactoryRegistry,
   RuntimeCacheOptions,
@@ -29,9 +30,9 @@ type RuntimeScenarioCacheEntry = {
    */
   loadedAt: number;
   /**
-   * Most recently loaded scenario document for the cached id.
+   * Reusable runtime scenario state for the cached id.
    */
-  scenario: SerializedScenario | undefined;
+  runtimeScenario: RuntimeScenario;
 };
 
 class ScenarioSerializationError extends Error {
@@ -203,12 +204,12 @@ function isRuntimeScenarioCacheFresh(
  */
 export function createRuntimeScenarioLoader<TContract extends SutContract>(
   options: RuntimeLoadOptions<TContract>,
-): (scenarioId: string | undefined) => SerializedScenario | undefined {
+): (scenarioId: string | undefined) => RuntimeScenario | undefined {
   const cacheEntries = new Map<string, RuntimeScenarioCacheEntry>();
 
   return function loadRuntimeScenario(
     scenarioId: string | undefined,
-  ): SerializedScenario | undefined {
+  ): RuntimeScenario | undefined {
     if (!scenarioId) {
       return undefined;
     }
@@ -216,7 +217,7 @@ export function createRuntimeScenarioLoader<TContract extends SutContract>(
     const cacheEntry = cacheEntries.get(scenarioId);
 
     if (cacheEntry && isRuntimeScenarioCacheFresh(cacheEntry, options.cache)) {
-      return cacheEntry.scenario;
+      return cacheEntry.runtimeScenario;
     }
 
     const scenarioFilePath = describeScenarioLocation(
@@ -239,8 +240,16 @@ export function createRuntimeScenarioLoader<TContract extends SutContract>(
       scenarioFilePath,
     );
 
-    cacheEntries.set(scenarioId, { loadedAt: Date.now(), scenario });
+    const runtimeScenario =
+      cacheEntry?.runtimeScenario ?? new RuntimeScenario(scenarioId, scenario);
 
-    return scenario;
+    runtimeScenario.setSerializedScenario(scenario);
+
+    cacheEntries.set(scenarioId, {
+      loadedAt: Date.now(),
+      runtimeScenario,
+    });
+
+    return runtimeScenario;
   };
 }
