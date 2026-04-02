@@ -9,13 +9,28 @@ import type {
 } from "./types.js";
 
 type RuntimeLoadOptions<TContract extends SutContract> = {
+  /**
+   * Adapter used to read persisted scenarios.
+   */
   adapter: IScenarioStorageAdapter;
+  /**
+   * Cache policy for previously loaded scenario documents.
+   */
   cache: RuntimeCacheOptions;
+  /**
+   * Registered error factories used to validate throw-factory actions.
+   */
   errorFactories?: ErrorFactoryRegistry<TContract>;
 };
 
 type RuntimeScenarioCacheEntry = {
+  /**
+   * Timestamp when this scenario was loaded into the cache.
+   */
   loadedAt: number;
+  /**
+   * Most recently loaded scenario document for the cached id.
+   */
   scenario: SerializedScenario | undefined;
 };
 
@@ -123,7 +138,12 @@ function describeScenarioLocation(
   );
 }
 
-function allowsOmittedFactoryInput(factory: { length: number }): boolean {
+function allowsOmittedFactoryInput(factory: {
+  /**
+   * Declared parameter count on the error factory function.
+   */
+  length: number;
+}): boolean {
   return factory.length === 0;
 }
 

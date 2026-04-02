@@ -166,7 +166,10 @@ export default defineConfig(
       "jsdoc/require-jsdoc": [
         "error",
         {
-          contexts: EXPORTED_DECLARATION_JSDOC_CONTEXTS,
+          contexts: [
+            ...EXPORTED_DECLARATION_JSDOC_CONTEXTS,
+            "TSPropertySignature",
+          ],
           require: {
             ArrowFunctionExpression: false,
             ClassDeclaration: false,
@@ -180,12 +183,18 @@ export default defineConfig(
       "jsdoc/require-description": [
         "error",
         {
-          contexts: EXPORTED_DECLARATION_JSDOC_CONTEXTS.map((context) => {
-            return {
-              comment: "JsdocBlock:has(JsdocTag[tag=public])",
-              context,
-            };
-          }),
+          contexts: [
+            ...EXPORTED_DECLARATION_JSDOC_CONTEXTS.map((context) => {
+              return {
+                comment: "JsdocBlock:has(JsdocTag[tag=public])",
+                context,
+              };
+            }),
+            {
+              comment: "JsdocBlock",
+              context: "TSPropertySignature",
+            },
+          ],
         },
       ],
       "jsdoc/require-example": [

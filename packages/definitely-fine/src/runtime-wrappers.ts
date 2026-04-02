@@ -11,12 +11,27 @@ import type {
 } from "./types.js";
 
 type WrappedFunctionOptions = {
+  /**
+   * Counter scope used to track call numbers for the wrapped target.
+   */
   counterScope: RuntimeTargetCounterScope;
+  /**
+   * Serialized function or service-method target identifier.
+   */
   target: SerializedTarget;
+  /**
+   * Reads the currently active scenario id from runtime context.
+   */
   resolveScenarioId: () => string | undefined;
+  /**
+   * Loads the persisted scenario for the active scenario id.
+   */
   loadRuntimeScenario: (
     scenarioId: string | undefined,
   ) => SerializedScenario | undefined;
+  /**
+   * Creates typed errors for `throw-factory` scenario actions.
+   */
   createFactoryError: (factoryName: string, input: unknown) => Error;
 };
 
@@ -27,16 +42,40 @@ type WrappedFunctionOptions = {
 export function createRuntimeWrappedFunction<
   TFunction extends UnknownFunction,
 >(options: {
+  /**
+   * Original implementation that may be replaced by an intercepted wrapper.
+   */
   implementation: TFunction;
+  /**
+   * Factory that produces the intercepted wrapper for the implementation.
+   */
   createWrapper: (
     implementation: TFunction,
     wrappedOptions: WrappedFunctionOptions,
   ) => TFunction;
+  /**
+   * Counter scope used to track call order.
+   */
   counterScope: RuntimeTargetCounterScope;
+  /**
+   * Serialized identifier for the wrapped target.
+   */
   target: SerializedTarget;
+  /**
+   * Indicates whether the runtime is pinned to one scenario id.
+   */
   hasStaticScenarioId: boolean;
+  /**
+   * Reads the current runtime scenario id.
+   */
   resolveScenarioId: () => string | undefined;
+  /**
+   * Creates typed errors for `throw-factory` scenario actions.
+   */
   createFactoryError: (factoryName: string, input: unknown) => Error;
+  /**
+   * Loads the persisted scenario for the active id when interception is enabled.
+   */
   loadRuntimeScenario:
     | ((scenarioId: string | undefined) => SerializedScenario | undefined)
     | undefined;
@@ -171,16 +210,40 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
 export function createWrappedService<
   TService extends ServiceContract,
 >(options: {
+  /**
+   * Service instance whose callable methods may be wrapped.
+   */
   implementation: TService;
+  /**
+   * Factory that wraps each intercepted service method.
+   */
   createWrapper: <TFunction extends UnknownFunction>(
     implementation: TFunction,
     wrappedOptions: WrappedFunctionOptions,
   ) => TFunction;
+  /**
+   * Counter scope used to track per-method call numbers.
+   */
   counterScope: RuntimeTargetCounterScope;
+  /**
+   * Contract service name represented by the wrapped instance.
+   */
   service: string;
+  /**
+   * Indicates whether the runtime is pinned to one scenario id.
+   */
   hasStaticScenarioId: boolean;
+  /**
+   * Reads the current runtime scenario id.
+   */
   resolveScenarioId: () => string | undefined;
+  /**
+   * Creates typed errors for `throw-factory` scenario actions.
+   */
   createFactoryError: (factoryName: string, input: unknown) => Error;
+  /**
+   * Loads the persisted scenario for the active id when interception is enabled.
+   */
   loadRuntimeScenario:
     | ((scenarioId: string | undefined) => SerializedScenario | undefined)
     | undefined;

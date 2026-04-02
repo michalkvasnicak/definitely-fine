@@ -118,18 +118,42 @@ export type {
  */
 export type ScenarioOptions =
   | {
+      /**
+       * Directory where the scenario should be saved.
+       */
       directory: string;
+      /**
+       * Optional custom adapter that overrides directory-based storage.
+       */
       adapter?: IScenarioStorageAdapter;
     }
   | {
+      /**
+       * Custom adapter used to persist the scenario.
+       */
       adapter: IScenarioStorageAdapter;
+      /**
+       * Optional directory forwarded to adapters that can use it.
+       */
       directory?: string;
     };
 
 type RuntimeOptionsBase<TContract extends SutContract> = {
+  /**
+   * Enables or disables runtime interception for the wrapped target.
+   */
   enabled?: boolean;
+  /**
+   * Fixed scenario id to load instead of reading from async context.
+   */
   scenarioId?: string;
+  /**
+   * Cache policy for loaded scenario documents.
+   */
   cache: RuntimeCacheOptions;
+  /**
+   * Error factories available to `throwsFactory()` rules.
+   */
   errorFactories?: ErrorFactoryRegistry<TContract>;
 };
 
@@ -168,17 +192,35 @@ export type RuntimeOptions<TContract extends SutContract> =
   RuntimeOptionsBase<TContract> &
     (
       | {
+          /**
+           * Directory where persisted scenarios should be loaded from.
+           */
           directory: string;
+          /**
+           * Optional custom adapter that overrides directory-based loading.
+           */
           adapter?: IScenarioStorageAdapter;
         }
       | {
+          /**
+           * Custom adapter used to load persisted scenarios.
+           */
           adapter: IScenarioStorageAdapter;
+          /**
+           * Optional directory forwarded to adapters that can use it.
+           */
           directory?: string;
         }
     );
 
 type ScenarioBuilderContext<TContract extends SutContract> = {
+  /**
+   * Serialized rules accumulated for the in-progress scenario.
+   */
   rules: SerializedRule[];
+  /**
+   * Active scenario builder instance exposed to fluent callbacks.
+   */
   scenario: ScenarioBuilder<TContract> | undefined;
 };
 

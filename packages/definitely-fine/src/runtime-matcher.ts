@@ -10,6 +10,9 @@ type RuntimeTargetCounters = Map<string, Map<string, number>>;
  * @internal
  */
 export type RuntimeTargetCounterScope = {
+  /**
+   * Unique symbol used to isolate counter maps between runtime instances.
+   */
   readonly counterScope: symbol;
 };
 
@@ -18,14 +21,32 @@ export type RuntimeTargetCounterScope = {
  * @internal
  */
 export type RuntimeRuleMatch = {
+  /**
+   * Incremented call number for the matched target.
+   */
   callNumber: number;
+  /**
+   * Scenario rule that applies to the current call, if any.
+   */
   rule: SerializedRule | undefined;
 };
 
 type RuntimeRuleMatchOptions = {
+  /**
+   * Counter scope that keeps per-runtime call tracking separate.
+   */
   counterScope: RuntimeTargetCounterScope;
+  /**
+   * Scenario id currently being evaluated.
+   */
   scenarioId: string;
+  /**
+   * Persisted scenario document containing candidate rules.
+   */
   scenario: SerializedScenario;
+  /**
+   * Function or service-method target being matched.
+   */
   target: SerializedTarget;
 };
 

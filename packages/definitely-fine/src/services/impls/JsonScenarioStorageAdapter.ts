@@ -19,11 +19,20 @@ import type { SerializedRule, SerializedScenario } from "../../types.js";
  * @public
  */
 export type JsonScenarioStorageAdapterOptions = {
+  /**
+   * Directory where scenario JSON files should be stored.
+   */
   directory?: string;
 };
 
 type ResolveJsonScenarioStorageAdapterDirectoryOptions = {
+  /**
+   * Directory override for the resolved scenario storage location.
+   */
   directory?: string;
+  /**
+   * Module URL used to locate the installed package root.
+   */
   moduleUrl?: string;
 };
 

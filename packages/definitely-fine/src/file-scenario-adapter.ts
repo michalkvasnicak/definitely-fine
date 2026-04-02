@@ -10,6 +10,9 @@ import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioSto
  * @internal
  */
 export type FileScenarioAdapterOptions = {
+  /**
+   * Directory where scenario files should be stored.
+   */
   directory?: string;
 };
 
@@ -18,7 +21,12 @@ export type FileScenarioAdapterOptions = {
  * @internal
  */
 export function resolveFileScenarioAdapterDirectory(
-  options: JsonScenarioStorageAdapterOptions & { moduleUrl?: string },
+  options: JsonScenarioStorageAdapterOptions & {
+    /**
+     * Module URL used to infer the installed package location.
+     */
+    moduleUrl?: string;
+  },
 ): string {
   return resolveJsonScenarioStorageAdapterDirectory(options);
 }

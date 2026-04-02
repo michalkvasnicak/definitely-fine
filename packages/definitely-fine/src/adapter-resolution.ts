@@ -1,7 +1,13 @@
 import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
 type ScenarioStorageSelectionInput = {
+  /**
+   * Explicit storage adapter to use for scenario persistence.
+   */
   adapter?: IScenarioStorageAdapter;
+  /**
+   * Filesystem directory to use when resolving the built-in storage adapter.
+   */
   directory?: string;
 };
 
@@ -11,15 +17,33 @@ type ScenarioStorageSelectionInput = {
  */
 export type ScenarioStorageSelection =
   | {
+      /**
+       * Marks the selection as an explicit adapter.
+       */
       kind: "adapter";
+      /**
+       * Adapter chosen for persistence operations.
+       */
       adapter: IScenarioStorageAdapter;
+      /**
+       * Optional directory preserved alongside the adapter selection.
+       */
       directory?: string;
     }
   | {
+      /**
+       * Marks the selection as a directory-backed configuration.
+       */
       kind: "directory";
+      /**
+       * Directory path used to build the storage adapter.
+       */
       directory: string;
     }
   | {
+      /**
+       * Marks the selection as missing required storage configuration.
+       */
       kind: "missing";
     };
 

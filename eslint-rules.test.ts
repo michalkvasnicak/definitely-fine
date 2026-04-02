@@ -349,4 +349,42 @@ describe("eslint config", () => {
 
     expect(result.status, result.stdout + result.stderr).toBe(0);
   });
+
+  it("rejects undocumented property signatures on exported interfaces", () => {
+    const result = lintSnippet(
+      "packages/definitely-fine/src/index.ts",
+      [
+        "/**",
+        " * Describes render options.",
+        " * @public",
+        " */",
+        "export interface RenderOptions {",
+        '  theme?: "dark" | "light";',
+        "}",
+      ].join("\n") + "\n",
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toContain("Missing JSDoc comment");
+  });
+
+  it("allows documented property signatures on exported interfaces", () => {
+    const result = lintSnippet(
+      "packages/definitely-fine/src/index.ts",
+      [
+        "/**",
+        " * Describes render options.",
+        " * @public",
+        " */",
+        "export interface RenderOptions {",
+        "  /**",
+        "   * Selects the runtime theme.",
+        "   */",
+        '  theme?: "dark" | "light";',
+        "}",
+      ].join("\n") + "\n",
+    );
+
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  });
 });

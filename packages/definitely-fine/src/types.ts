@@ -33,8 +33,17 @@ export type ErrorFactoryContracts = Record<string, UnknownFunction>;
  * @public
  */
 export type SutContract = {
+  /**
+   * Named service contracts whose members are callable methods.
+   */
   services: ServiceContracts;
+  /**
+   * Named top-level function contracts.
+   */
   functions: FunctionContracts;
+  /**
+   * Named error factory contracts available to runtime rules.
+   */
   errors: ErrorFactoryContracts;
 };
 
@@ -231,25 +240,87 @@ export type ContractErrorFactoryArguments<
  * @public
  */
 export type SerializedTarget =
-  | { kind: "service-method"; service: string; method: string }
-  | { kind: "function"; function: string };
+  | {
+      /**
+       * Marks the target as a service method.
+       */
+      kind: "service-method";
+      /**
+       * Service name that owns the intercepted method.
+       */
+      service: string;
+      /**
+       * Method name being intercepted on the service.
+       */
+      method: string;
+    }
+  | {
+      /**
+       * Marks the target as a top-level function.
+       */
+      kind: "function";
+      /**
+       * Function name being intercepted.
+       */
+      function: string;
+    };
 
 /**
  * Serialized scenario action executed when a rule matches.
  * @public
  */
 export type SerializedAction =
-  | { kind: "return"; value: unknown }
-  | { kind: "throw-message"; message: string }
-  | { kind: "throw-factory"; factory: string; input?: unknown };
+  | {
+      /**
+       * Marks the action as returning a value.
+       */
+      kind: "return";
+      /**
+       * Value returned to the caller when the rule matches.
+       */
+      value: unknown;
+    }
+  | {
+      /**
+       * Marks the action as throwing a plain error message.
+       */
+      kind: "throw-message";
+      /**
+       * Error message thrown when the rule matches.
+       */
+      message: string;
+    }
+  | {
+      /**
+       * Marks the action as invoking an error factory.
+       */
+      kind: "throw-factory";
+      /**
+       * Registered error factory name to invoke.
+       */
+      factory: string;
+      /**
+       * Optional input passed to the error factory.
+       */
+      input?: unknown;
+    };
 
 /**
  * Serialized interception rule for a single call target and call number.
  * @public
  */
 export type SerializedRule = {
+  /**
+   * Target that this rule applies to.
+   */
   target: SerializedTarget;
+  /**
+   * One-based call number that activates this rule.
+   */
   callNumber: number;
+  /**
+   * Action executed when the target is called at the matching count.
+   */
   action: SerializedAction;
 };
 
@@ -258,9 +329,21 @@ export type SerializedRule = {
  * @public
  */
 export type SerializedScenario = {
+  /**
+   * Stable identifier for the persisted scenario.
+   */
   id: string;
+  /**
+   * Persisted schema version for the scenario document.
+   */
   version: 1;
+  /**
+   * ISO timestamp when the scenario was created.
+   */
   createdAt: string;
+  /**
+   * Ordered list of interception rules stored in the scenario.
+   */
   rules: SerializedRule[];
 };
 
@@ -269,14 +352,31 @@ export type SerializedScenario = {
  * @public
  */
 export type RuntimeCacheOptions =
-  | { policy: "cache-forever" }
-  | { policy: "ttl"; ttlMs: number };
+  | {
+      /**
+       * Reuses the first loaded scenario until process restart.
+       */
+      policy: "cache-forever";
+    }
+  | {
+      /**
+       * Expires cached scenarios after a time-to-live window.
+       */
+      policy: "ttl";
+      /**
+       * Cache lifetime in milliseconds.
+       */
+      ttlMs: number;
+    };
 
 /**
  * Async-local context that carries the active runtime scenario id.
  * @public
  */
 export type RuntimeScenarioContext = {
+  /**
+   * Scenario id currently active in async-local runtime context.
+   */
   scenarioId?: string;
 };
 
@@ -360,7 +460,13 @@ export type ScenarioServiceRuleBuilder<
  * @public
  */
 export type ScenarioBuilder<TContract extends SutContract> = {
+  /**
+   * Phantom contract marker that preserves generic inference.
+   */
   readonly __contract?: TContract;
+  /**
+   * Scenario id that will be used for persistence and runtime lookup.
+   */
   readonly id: string;
   service<TServiceName extends ContractServiceName<TContract>>(
     service: TServiceName,

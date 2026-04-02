@@ -114,6 +114,7 @@ class ScenarioService {
 
 - Every exported declaration should be explicitly marked with exactly one of `@public` or `@internal` so the intended API surface is obvious in both source and generated docs.
 - Require descriptive prose only for `@public` exports; internal exports may use minimal documentation when the access tag alone is sufficient.
+- Require TSDoc comments with descriptive prose on exported TypeScript property signatures, such as members of exported interfaces and exported object type aliases, so option and config surfaces stay documented at the member level.
 - Require at least one `@example` block on each public exported function or class so usage is visible without reading tests or implementation details.
 - Prefer documenting TypeScript exports at the declaration site instead of relying on barrel re-exports to communicate visibility or API intent.
 - Do not use `@param`, `@arg`, or duplicated type annotations in TSDoc for TypeScript code; let the TypeScript signature carry parameter and type information.
