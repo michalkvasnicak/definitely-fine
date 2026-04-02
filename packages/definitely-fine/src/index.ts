@@ -12,7 +12,7 @@ export type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioSto
 
 import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
 import { JsonScenarioStorageAdapter } from "./services/impls/JsonScenarioStorageAdapter.js";
-import { RuntimeFactoryErrorService } from "./services/impls/RuntimeFactoryErrorService.js";
+import { RuntimeErrorFactory } from "./services/impls/RuntimeErrorFactory.js";
 import { RuntimeScenarioCacheService } from "./services/impls/RuntimeScenarioCacheService.js";
 import { RuntimeScenarioLoaderService } from "./services/impls/RuntimeScenarioLoaderService.js";
 import { ScenarioBuilderService } from "./services/impls/ScenarioBuilderService.js";
@@ -303,9 +303,7 @@ export function createRuntime<TContract extends SutContract>(
           directory: storageSelection.directory,
         });
 
-  const factoryErrorService = new RuntimeFactoryErrorService(
-    options.errorFactories,
-  );
+  const runtimeErrorFactory = new RuntimeErrorFactory(options.errorFactories);
   const cacheService = new RuntimeScenarioCacheService(options.cache);
   const runtimeScenarioLoaderService = new RuntimeScenarioLoaderService({
     adapter,
@@ -319,7 +317,7 @@ export function createRuntime<TContract extends SutContract>(
       implementation: ContractFunction<TContract, TFunctionName>,
     ): ContractFunction<TContract, TFunctionName> {
       return createWrappedSyncFunction(implementation, {
-        factoryErrorService,
+        runtimeErrorFactory,
         runtimeScenarioLoaderService,
         target: { kind: "function", function: name },
       });
@@ -329,7 +327,7 @@ export function createRuntime<TContract extends SutContract>(
       implementation: ContractFunction<TContract, TFunctionName>,
     ): ContractFunction<TContract, TFunctionName> {
       return createWrappedAsyncFunction(implementation, {
-        factoryErrorService,
+        runtimeErrorFactory,
         runtimeScenarioLoaderService,
         target: { kind: "function", function: name },
       });
@@ -347,7 +345,7 @@ export function createRuntime<TContract extends SutContract>(
       >,
     ): ContractServiceMethod<TContract, TServiceName, TMethodName> {
       return createWrappedSyncFunction(implementation, {
-        factoryErrorService,
+        runtimeErrorFactory,
         runtimeScenarioLoaderService,
         target: { kind: "service-method", method, service },
       });
@@ -365,7 +363,7 @@ export function createRuntime<TContract extends SutContract>(
       >,
     ): ContractServiceMethod<TContract, TServiceName, TMethodName> {
       return createWrappedAsyncFunction(implementation, {
-        factoryErrorService,
+        runtimeErrorFactory,
         runtimeScenarioLoaderService,
         target: { kind: "service-method", method, service },
       });
@@ -377,7 +375,7 @@ export function createRuntime<TContract extends SutContract>(
       return createWrappedService({
         implementation,
         createWrapper: createWrappedSyncFunction,
-        factoryErrorService,
+        runtimeErrorFactory,
         service,
         runtimeScenarioLoaderService,
       });
@@ -389,7 +387,7 @@ export function createRuntime<TContract extends SutContract>(
       return createWrappedService({
         implementation,
         createWrapper: createWrappedAsyncFunction,
-        factoryErrorService,
+        runtimeErrorFactory,
         service,
         runtimeScenarioLoaderService,
       });

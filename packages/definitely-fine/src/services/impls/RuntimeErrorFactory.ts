@@ -1,5 +1,5 @@
 import { RuntimeConfigurationError } from "../../runtime-errors.js";
-import type { IRuntimeFactoryErrorService } from "../interfaces/IRuntimeFactoryErrorService.js";
+import type { IRuntimeErrorFactory } from "../interfaces/IRuntimeErrorFactory.js";
 import type {
   ContractErrorFactoryName,
   ErrorFactoryRegistry,
@@ -17,23 +17,20 @@ function hasRuntimeFactory<TContract extends SutContract>(
  * Default runtime factory-error resolver implementation.
  * @internal
  */
-export class RuntimeFactoryErrorService<
+export class RuntimeErrorFactory<
   TContract extends SutContract,
-> implements IRuntimeFactoryErrorService<TContract> {
-  private readonly errorFactories: ErrorFactoryRegistry<TContract> | undefined;
+> implements IRuntimeErrorFactory<TContract> {
+  private readonly errorFactories: ErrorFactoryRegistry<TContract>;
 
   constructor(errorFactories: ErrorFactoryRegistry<TContract> | undefined) {
-    this.errorFactories = errorFactories;
+    this.errorFactories = errorFactories ?? {};
   }
 
-  createFactoryError(
+  create(
     factoryName: ContractErrorFactoryName<TContract> | string,
-    input: unknown,
+    ...input: [input?: unknown]
   ): Error {
-    if (
-      !this.errorFactories ||
-      !hasRuntimeFactory(this.errorFactories, factoryName)
-    ) {
+    if (!hasRuntimeFactory(this.errorFactories, factoryName)) {
       throw new RuntimeConfigurationError(
         `No runtime error factory registered for "${factoryName}".`,
       );
@@ -47,6 +44,6 @@ export class RuntimeFactoryErrorService<
       );
     }
 
-    return Reflect.apply(factory, undefined, [input]);
+    return Reflect.apply(factory, undefined, input);
   }
 }

@@ -1,4 +1,4 @@
-import type { IRuntimeFactoryErrorService } from "./services/interfaces/IRuntimeFactoryErrorService.js";
+import type { IRuntimeErrorFactory } from "./services/interfaces/IRuntimeErrorFactory.js";
 import type { IRuntimeScenarioLoaderService } from "./services/interfaces/IRuntimeScenarioLoaderService.js";
 import type {
   SutContract,
@@ -19,7 +19,7 @@ type WrappedFunctionOptions<TContract extends SutContract> = {
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
-  factoryErrorService: IRuntimeFactoryErrorService<TContract>;
+  runtimeErrorFactory: IRuntimeErrorFactory<TContract>;
 };
 
 /**
@@ -52,7 +52,7 @@ export function createWrappedSyncFunction<
       }
 
       if (match?.rule?.action.kind === "throw-factory") {
-        throw options.factoryErrorService.createFactoryError(
+        throw options.runtimeErrorFactory.create(
           match.rule.action.factory,
           match.rule.action.input,
         );
@@ -95,7 +95,7 @@ export function createWrappedAsyncFunction<
       if (match?.rule?.action.kind === "throw-factory") {
         try {
           return Promise.reject(
-            options.factoryErrorService.createFactoryError(
+            options.runtimeErrorFactory.create(
               match.rule.action.factory,
               match.rule.action.input,
             ),
@@ -136,7 +136,7 @@ export function createWrappedService<
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
-  factoryErrorService: IRuntimeFactoryErrorService<TContract>;
+  runtimeErrorFactory: IRuntimeErrorFactory<TContract>;
   /**
    * Resolves the current runtime scenario from async context and cache.
    */
@@ -169,7 +169,7 @@ export function createWrappedService<
         {
           runtimeScenarioLoaderService: options.runtimeScenarioLoaderService,
           target: targetRule,
-          factoryErrorService: options.factoryErrorService,
+          runtimeErrorFactory: options.runtimeErrorFactory,
         },
       );
 
