@@ -14,6 +14,7 @@
 ## Shared Tooling
 
 - Reuse the shared root configs before introducing package-specific variants: `tsconfig.base.json`, `eslint.config.mjs`, and `prettier.config.mjs`.
+- Reuse the root `dependency-cruiser.config.mjs` for architectural dependency rules before introducing package-specific dependency-cruiser overrides.
 - Root TypeScript config exists only as a workspace entrypoint (`tsconfig.json` extends `tsconfig.base.json` with empty `files`). Do not add root source inputs there unless the repo gains real root TypeScript sources.
 - Prefer workspace-root commands for verification and release hygiene.
 
@@ -125,6 +126,7 @@ class ScenarioService {
 - Name service interfaces with an `I` prefix such as `IScenarioStorageAdapter`, and name concrete classes by behavior such as `JsonScenarioStorageAdapter`.
 - Keep `services/interfaces/*` dependency-light: they may import shared types, but must not depend on runtime orchestration modules, entrypoints, or implementation classes.
 - Keep `services/impls/*` depending on `services/interfaces/*` and neutral helpers only; do not make implementations import from higher-level runtime modules when a small shared utility can hold that logic instead.
+- The root `dependency-cruiser.config.mjs` enforces deterministic guardrails here: no circular source dependencies, no service imports from package entrypoints, restricted local imports for `services/interfaces/*`, restricted local imports for `services/impls/*`, and neutral-only local imports for `services/utils/*`.
 - When a package exposes a default built-in service implementation, export the class from the package entrypoint and keep any legacy factory wrapper as a thin compatibility shim rather than the primary implementation.
 - Example:
   `src/services/interfaces/IScenarioStorageAdapter.ts` defines the contract, `src/services/impls/JsonScenarioStorageAdapter.ts` implements it, and `src/services/utils/get-scenario-file-path.ts` holds shared path logic used by both runtime and service layers.
@@ -143,6 +145,7 @@ class ScenarioService {
 - Run repo checks from the workspace root with `pnpm`.
 - Core validation commands are:
   - `pnpm lint` for normal lint verification after code changes.
+  - `pnpm lint:deps` for architectural dependency validation enforced by dependency-cruiser.
   - `pnpm lint:fix` when you need ESLint autofixes or formatting.
   - `pnpm typecheck` when TypeScript sources, signatures, or public types change.
   - `pnpm test` or `pnpm test:unit` for normal unit-test verification.
