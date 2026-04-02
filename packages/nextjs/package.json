@@ -19,8 +19,11 @@
   "dependencies": {
     "definitely-fine": "workspace:*"
   },
+  "devDependencies": {
+    "next": "^16.0.0"
+  },
   "peerDependencies": {
-    "next": ">=15"
+    "next": ">=16"
   },
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts --publint",

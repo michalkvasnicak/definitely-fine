@@ -1,19 +1,11 @@
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import {
-  assertType,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { headersMock } = vi.hoisted(() => {
   return {
@@ -43,14 +35,14 @@ type DemoContract = {
 
 const execFileAsync = promisify(execFile);
 const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
+const coreSourceEntrypointPath = resolve(
+  repoRoot,
+  "packages/definitely-fine/src/index.ts",
+);
 
-let builtCorePackagePromise: Promise<void> | undefined;
-
-async function buildCorePackageEntrypoint(): Promise<void> {
-  await execFileAsync("pnpm", ["--filter", "definitely-fine", "build"], {
-    cwd: repoRoot,
-  });
-}
+vi.mock("definitely-fine", async () => {
+  return import(coreSourceEntrypointPath);
+});
 
 async function buildPackageEntrypoint(): Promise<void> {
   await execFileAsync(
@@ -60,34 +52,6 @@ async function buildPackageEntrypoint(): Promise<void> {
       cwd: repoRoot,
     },
   );
-}
-
-async function ensureCorePackageEntrypoint(): Promise<void> {
-  builtCorePackagePromise ??= buildCorePackageEntrypoint();
-
-  await builtCorePackagePromise;
-}
-
-async function resetCorePackageEntrypoint(): Promise<void> {
-  await rm(
-    fileURLToPath(new URL("../../../definitely-fine/dist", import.meta.url)),
-    {
-      force: true,
-      recursive: true,
-    },
-  );
-
-  builtCorePackagePromise = undefined;
-}
-
-async function importCorePackageEntrypoint(): Promise<
-  typeof import("definitely-fine")
-> {
-  await ensureCorePackageEntrypoint();
-
-  const packageName = "definitely-fine";
-
-  return import(packageName);
 }
 
 async function importPackageEntrypoint(): Promise<
@@ -101,28 +65,28 @@ async function importPackageEntrypoint(): Promise<
 async function importSourcePackageEntrypoint(): Promise<
   typeof import("../index.js")
 > {
-  await ensureCorePackageEntrypoint();
-
   const entrypointPath = "../index.js";
 
   return import(entrypointPath);
 }
 
+async function importCoreSourceEntrypoint(): Promise<
+  typeof import("../../../definitely-fine/src/index.ts")
+> {
+  return import(coreSourceEntrypointPath);
+}
+
 async function loadNextjsModules(): Promise<{
-  core: typeof import("definitely-fine");
+  core: typeof import("../../../definitely-fine/src/index.ts");
   nextjs: typeof import("../index.js");
 }> {
   const [core, nextjs] = await Promise.all([
-    importCorePackageEntrypoint(),
+    importCoreSourceEntrypoint(),
     importSourcePackageEntrypoint(),
   ]);
 
   return { core, nextjs };
 }
-
-beforeAll(async () => {
-  await ensureCorePackageEntrypoint();
-});
 
 beforeEach(() => {
   headersMock.mockReset();
@@ -130,8 +94,6 @@ beforeEach(() => {
 
 describe("nextjs header helpers", () => {
   it("smoke imports the published package entrypoint", async () => {
-    await resetCorePackageEntrypoint();
-    await ensureCorePackageEntrypoint();
     await buildPackageEntrypoint();
 
     const mod = await importPackageEntrypoint();
