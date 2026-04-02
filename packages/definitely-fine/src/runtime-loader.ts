@@ -1,9 +1,7 @@
-import { join } from "node:path";
-
+import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 import type {
   ErrorFactoryRegistry,
   RuntimeCacheOptions,
-  ScenarioAdapter,
   SerializedRule,
   SerializedScenario,
   SerializedTarget,
@@ -11,7 +9,7 @@ import type {
 } from "./types.js";
 
 type RuntimeLoadOptions<TContract extends SutContract> = {
-  adapter: ScenarioAdapter;
+  adapter: IScenarioStorageAdapter;
   cache: RuntimeCacheOptions;
   errorFactories?: ErrorFactoryRegistry<TContract>;
 };
@@ -26,13 +24,6 @@ class ScenarioSerializationError extends Error {
     super(message, options);
     this.name = "ScenarioSerializationError";
   }
-}
-
-export function getScenarioFilePath(
-  directory: string,
-  scenarioId: string,
-): string {
-  return join(directory, `${scenarioId}.json`);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -124,7 +115,7 @@ function validatePersistedScenario(
 }
 
 function describeScenarioLocation(
-  adapter: ScenarioAdapter,
+  adapter: IScenarioStorageAdapter,
   scenarioId: string,
 ): string {
   return (

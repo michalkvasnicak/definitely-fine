@@ -2,8 +2,8 @@ import { assertType, describe, it } from "vitest";
 
 import type {
   ContractErrorFactoryArguments,
-  FileScenarioAdapterOptions,
-  ScenarioAdapter,
+  IScenarioStorageAdapter,
+  JsonScenarioStorageAdapterOptions,
   SerializedScenario,
 } from "../index.js";
 
@@ -29,7 +29,7 @@ describe("public type exports", () => {
   });
 
   it("exports the scenario adapter contract", () => {
-    assertType<ScenarioAdapter>({
+    assertType<IScenarioStorageAdapter>({
       async deleteScenario(_scenarioId: string): Promise<void> {},
       loadScenario(_scenarioId: string) {
         return undefined;
@@ -38,8 +38,10 @@ describe("public type exports", () => {
     });
   });
 
-  it("exports the file adapter option shape", () => {
-    assertType<FileScenarioAdapterOptions>({ directory: ".tmp/scenarios" });
-    assertType<FileScenarioAdapterOptions>({});
+  it("exports the json storage adapter option shape", () => {
+    assertType<JsonScenarioStorageAdapterOptions>({
+      directory: ".tmp/scenarios",
+    });
+    assertType<JsonScenarioStorageAdapterOptions>({});
   });
 });

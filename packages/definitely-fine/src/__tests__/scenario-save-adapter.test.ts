@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createScenario,
-  type ScenarioAdapter,
+  type IScenarioStorageAdapter,
   type SerializedScenario,
 } from "../index.js";
 
@@ -20,7 +20,7 @@ type DemoContract = {
 
 describe("scenario save adapter behavior", () => {
   it("saves explicit adapter scenarios through saveScenario with the serialized payload", async () => {
-    const adapter: ScenarioAdapter = {
+    const adapter: IScenarioStorageAdapter = {
       deleteScenario: vi.fn(async (_scenarioId: string): Promise<void> => {}),
       loadScenario: vi.fn(
         (_scenarioId: string): SerializedScenario | undefined => undefined,
@@ -56,7 +56,7 @@ describe("scenario save adapter behavior", () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
-    const adapter: ScenarioAdapter = {
+    const adapter: IScenarioStorageAdapter = {
       deleteScenario: vi.fn(async (_scenarioId: string): Promise<void> => {}),
       loadScenario: vi.fn(
         (_scenarioId: string): SerializedScenario | undefined => undefined,

@@ -177,16 +177,6 @@ export type SerializedScenario = {
   rules: SerializedRule[];
 };
 
-/**
- * Adapter contract for loading, saving, and deleting persisted scenarios.
- */
-export type ScenarioAdapter = {
-  saveScenario(scenario: SerializedScenario): Promise<void>;
-  loadScenario(scenarioId: string): SerializedScenario | undefined;
-  deleteScenario(scenarioId: string): Promise<void>;
-  describeScenarioLocation?(scenarioId: string): string;
-};
-
 export type RuntimeCacheOptions =
   | { policy: "cache-forever" }
   | { policy: "ttl"; ttlMs: number };

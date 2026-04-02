@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveScenarioStorageSelection } from "../adapter-resolution.js";
-import type { ScenarioAdapter, SerializedScenario } from "../index.js";
+import type { IScenarioStorageAdapter, SerializedScenario } from "../index.js";
 
-function createDemoAdapter(): ScenarioAdapter {
+function createDemoAdapter(): IScenarioStorageAdapter {
   return {
     async deleteScenario(_scenarioId: string): Promise<void> {},
     loadScenario(_scenarioId: string) {

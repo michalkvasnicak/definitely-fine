@@ -1,14 +1,14 @@
-import type { ScenarioAdapter } from "./types.js";
+import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
 type ScenarioStorageSelectionInput = {
-  adapter?: ScenarioAdapter;
+  adapter?: IScenarioStorageAdapter;
   directory?: string;
 };
 
 export type ScenarioStorageSelection =
   | {
       kind: "adapter";
-      adapter: ScenarioAdapter;
+      adapter: IScenarioStorageAdapter;
       directory?: string;
     }
   | {

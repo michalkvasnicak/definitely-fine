@@ -30,6 +30,18 @@
 - Add TSDoc commentaries to public API functions, and include at least one example usage block in each commentary so generated docs stay useful. Internal-only functions do not need TSDoc.
 - Do not restate parameter types inside TSDoc comments; rely on the TypeScript signature for type information.
 
+## Service Structure
+
+- Place service contracts in `services/interfaces/` and concrete implementations in `services/impls/` so dependency direction stays explicit and enforceable.
+- Name service interfaces with an `I` prefix such as `IScenarioStorageAdapter`, and name concrete classes by behavior such as `JsonScenarioStorageAdapter`.
+- Keep `services/interfaces/*` dependency-light: they may import shared types, but must not depend on runtime orchestration modules, entrypoints, or implementation classes.
+- Keep `services/impls/*` depending on `services/interfaces/*` and neutral helpers only; do not make implementations import from higher-level runtime modules when a small shared utility can hold that logic instead.
+- When a package exposes a default built-in service implementation, export the class from the package entrypoint and keep any legacy factory wrapper as a thin compatibility shim rather than the primary implementation.
+- Example:
+  `src/services/interfaces/IScenarioStorageAdapter.ts` defines the contract, `src/services/impls/JsonScenarioStorageAdapter.ts` implements it, and `src/services/utils/get-scenario-file-path.ts` holds shared path logic used by both runtime and service layers.
+- Counterexample:
+  `src/runtime-loader.ts` defines `getScenarioFilePath()` and `src/file-scenario-adapter.ts` imports it directly while also defining the adapter contract in `src/types.ts`; this mixes layers and makes dependency boundaries harder to enforce.
+
 ## Vitest Type Tests
 
 - Keep tests in a `__tests__` directory that is a sibling of the code under test, while retaining the standard `.test.ts` suffix.

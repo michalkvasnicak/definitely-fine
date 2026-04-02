@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createScenario,
-  type ScenarioAdapter,
+  type IScenarioStorageAdapter,
   type SerializedScenario,
 } from "../index.js";
 
@@ -20,7 +20,7 @@ type DemoContract = {
 
 describe("scenario dispose adapter behavior", () => {
   it("disposes explicit adapter scenarios through deleteScenario and stays idempotent", async () => {
-    const adapter: ScenarioAdapter = {
+    const adapter: IScenarioStorageAdapter = {
       deleteScenario: vi.fn(async (_scenarioId: string): Promise<void> => {}),
       loadScenario: vi.fn(
         (_scenarioId: string): SerializedScenario | undefined => undefined,

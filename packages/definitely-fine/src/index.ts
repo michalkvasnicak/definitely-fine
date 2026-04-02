@@ -4,12 +4,16 @@ export {
   getRuntimeScenarioId,
   runWithRuntimeScenarioContext,
 } from "./runtime-scenario-context.js";
-export { createFileScenarioAdapter } from "./file-scenario-adapter.js";
-export type { FileScenarioAdapterOptions } from "./file-scenario-adapter.js";
+export {
+  JsonScenarioStorageAdapter,
+  resolveJsonScenarioStorageAdapterDirectory,
+} from "./services/impls/JsonScenarioStorageAdapter.js";
+export type { JsonScenarioStorageAdapterOptions } from "./services/impls/JsonScenarioStorageAdapter.js";
+export type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
 import { getRuntimeScenarioId } from "./runtime-scenario-context.js";
 import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
-import { createFileScenarioAdapter } from "./file-scenario-adapter.js";
+import { JsonScenarioStorageAdapter } from "./services/impls/JsonScenarioStorageAdapter.js";
 import { createRuntimeTargetCounterScope } from "./runtime-matcher.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
 import { createFactoryErrorResolver } from "./runtime-factory-errors.js";
@@ -33,7 +37,6 @@ import type {
   ErrorFactoryRegistry,
   Runtime,
   RuntimeCacheOptions,
-  ScenarioAdapter,
   ScenarioActionBuilder,
   ScenarioBuilder,
   ScenarioFunctionRuleBuilder,
@@ -44,6 +47,7 @@ import type {
   SerializedTarget,
   SutContract,
 } from "./types.js";
+import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
 export { RuntimeConfigurationError } from "./runtime-errors.js";
 
@@ -64,7 +68,6 @@ export type {
   FunctionContracts,
   Runtime,
   RuntimeCacheOptions,
-  ScenarioAdapter,
   RuntimeScenarioContext,
   ScenarioActionBuilder,
   ScenarioBuilder,
@@ -90,12 +93,12 @@ export type {
  * @example
  * ```ts
  * import {
- *   createFileScenarioAdapter,
+ *   JsonScenarioStorageAdapter,
  *   createScenario,
- *   type ScenarioAdapter,
+ *   type IScenarioStorageAdapter,
  * } from "definitely-fine";
  *
- * const customAdapter: ScenarioAdapter = {
+ * const customAdapter: IScenarioStorageAdapter = {
  *   async deleteScenario(_scenarioId) {},
  *   loadScenario(_scenarioId) {
  *     return undefined;
@@ -104,7 +107,7 @@ export type {
  * };
  *
  * createScenario({
- *   adapter: createFileScenarioAdapter({}),
+ *   adapter: new JsonScenarioStorageAdapter({}),
  * });
  *
  * createScenario({
@@ -115,10 +118,10 @@ export type {
 export type ScenarioOptions =
   | {
       directory: string;
-      adapter?: ScenarioAdapter;
+      adapter?: IScenarioStorageAdapter;
     }
   | {
-      adapter: ScenarioAdapter;
+      adapter: IScenarioStorageAdapter;
       directory?: string;
     };
 
@@ -135,12 +138,12 @@ type RuntimeOptionsBase<TContract extends SutContract> = {
  * @example
  * ```ts
  * import {
- *   createFileScenarioAdapter,
+ *   JsonScenarioStorageAdapter,
  *   createRuntime,
- *   type ScenarioAdapter,
+ *   type IScenarioStorageAdapter,
  * } from "definitely-fine";
  *
- * const customAdapter: ScenarioAdapter = {
+ * const customAdapter: IScenarioStorageAdapter = {
  *   async deleteScenario(_scenarioId) {},
  *   loadScenario(_scenarioId) {
  *     return undefined;
@@ -149,7 +152,7 @@ type RuntimeOptionsBase<TContract extends SutContract> = {
  * };
  *
  * createRuntime({
- *   adapter: createFileScenarioAdapter({}),
+ *   adapter: new JsonScenarioStorageAdapter({}),
  *   cache: { policy: "cache-forever" },
  * });
  *
@@ -164,10 +167,10 @@ export type RuntimeOptions<TContract extends SutContract> =
     (
       | {
           directory: string;
-          adapter?: ScenarioAdapter;
+          adapter?: IScenarioStorageAdapter;
         }
       | {
-          adapter: ScenarioAdapter;
+          adapter: IScenarioStorageAdapter;
           directory?: string;
         }
     );
@@ -192,7 +195,9 @@ async function saveSerializedScenario(
   const adapter =
     storageSelection.kind === "adapter"
       ? storageSelection.adapter
-      : createFileScenarioAdapter({ directory: storageSelection.directory });
+      : new JsonScenarioStorageAdapter({
+          directory: storageSelection.directory,
+        });
 
   await adapter.saveScenario(scenario);
 }
@@ -212,7 +217,9 @@ async function deleteSerializedScenario(
   const adapter =
     storageSelection.kind === "adapter"
       ? storageSelection.adapter
-      : createFileScenarioAdapter({ directory: storageSelection.directory });
+      : new JsonScenarioStorageAdapter({
+          directory: storageSelection.directory,
+        });
 
   await adapter.deleteScenario(scenarioId);
 }
@@ -367,10 +374,10 @@ function createScenarioFunctionRuleBuilder<
  *
  * @example
  * ```ts
- * import { createFileScenarioAdapter, createScenario } from "definitely-fine";
+ * import { JsonScenarioStorageAdapter, createScenario } from "definitely-fine";
  *
  * const scenario = createScenario({
- *   adapter: createFileScenarioAdapter({}),
+ *   adapter: new JsonScenarioStorageAdapter({}),
  * });
  *
  * scenario.fn("fetchUser").onCall(1).returns({ id: "user-1" });
@@ -422,9 +429,9 @@ export function createScenario<TContract extends SutContract>(
  *
  * @example
  * ```ts
- * import { createRuntime, type ScenarioAdapter } from "definitely-fine";
+ * import { createRuntime, type IScenarioStorageAdapter } from "definitely-fine";
  *
- * const customAdapter: ScenarioAdapter = {
+ * const customAdapter: IScenarioStorageAdapter = {
  *   async deleteScenario(_scenarioId) {},
  *   loadScenario(_scenarioId) {
  *     return undefined;
@@ -455,7 +462,9 @@ export function createRuntime<TContract extends SutContract>(
   const adapter =
     storageSelection.kind === "adapter"
       ? storageSelection.adapter
-      : createFileScenarioAdapter({ directory: storageSelection.directory });
+      : new JsonScenarioStorageAdapter({
+          directory: storageSelection.directory,
+        });
 
   const hasStaticScenarioId = options.scenarioId !== undefined;
   const counterScope = createRuntimeTargetCounterScope();

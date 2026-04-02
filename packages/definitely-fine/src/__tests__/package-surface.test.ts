@@ -17,17 +17,17 @@ import { promisify } from "node:util";
 import { assertType, describe, expect, it } from "vitest";
 
 import {
-  createFileScenarioAdapter,
+  JsonScenarioStorageAdapter,
   createScenario,
   getRuntimeScenarioId,
   runWithRuntimeScenarioContext,
   type ContractErrorFactoryInput,
   type ContractFunctionName,
   type ContractServiceMethodName,
-  type FileScenarioAdapterOptions,
+  type IScenarioStorageAdapter,
+  type JsonScenarioStorageAdapterOptions,
   type RuntimeOptions,
   type RuntimeScenarioContext,
-  type ScenarioAdapter,
   type ScenarioBuilder,
   type ScenarioOptions,
   type SerializedScenario,
@@ -50,7 +50,7 @@ type DemoContract = {
 const execFileAsync = promisify(execFile);
 const packageRootDirectory = fileURLToPath(new URL("../..", import.meta.url));
 
-const demoAdapter: ScenarioAdapter = {
+const demoAdapter: IScenarioStorageAdapter = {
   async deleteScenario(_scenarioId: string): Promise<void> {},
   loadScenario(_scenarioId: string) {
     return undefined;
@@ -87,21 +87,22 @@ describe("package surface", () => {
     const mod = await importPackageEntrypoint();
 
     expect(Object.keys(mod).sort()).toEqual([
+      "JsonScenarioStorageAdapter",
       "RuntimeConfigurationError",
-      "createFileScenarioAdapter",
       "createRuntime",
       "createScenario",
       "getRuntimeScenarioId",
+      "resolveJsonScenarioStorageAdapterDirectory",
       "runWithRuntimeScenarioContext",
     ]);
+    expect(typeof mod.JsonScenarioStorageAdapter).toBe("function");
     expect(typeof mod.RuntimeConfigurationError).toBe("function");
-    expect(typeof mod.createFileScenarioAdapter).toBe("function");
     expect(typeof mod.createScenario).toBe("function");
     expect(typeof mod.createRuntime).toBe("function");
     expect(typeof mod.getRuntimeScenarioId).toBe("function");
     expect(typeof mod.runWithRuntimeScenarioContext).toBe("function");
 
-    const adapter = mod.createFileScenarioAdapter({
+    const adapter = new mod.JsonScenarioStorageAdapter({
       directory: ".tmp/scenarios",
     });
 
@@ -142,7 +143,7 @@ describe("package surface", () => {
     const saveCalls: string[] = [];
     const loadCalls: string[] = [];
     const deleteCalls: string[] = [];
-    const adapter: ScenarioAdapter = {
+    const adapter: IScenarioStorageAdapter = {
       async deleteScenario(scenarioId: string): Promise<void> {
         deleteCalls.push(scenarioId);
 
@@ -224,9 +225,7 @@ describe("package surface", () => {
   });
 
   it("typechecks the exported package surface", () => {
-    assertType<(options: FileScenarioAdapterOptions) => ScenarioAdapter>(
-      createFileScenarioAdapter,
-    );
+    assertType<typeof JsonScenarioStorageAdapter>(JsonScenarioStorageAdapter);
     assertType<(options: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
       createScenario<DemoContract>,
     );
@@ -275,10 +274,10 @@ describe("package surface", () => {
     assertType<ScenarioOptions>({
       adapter: demoAdapter,
     });
-    assertType<FileScenarioAdapterOptions>({
+    assertType<JsonScenarioStorageAdapterOptions>({
       directory: ".tmp/scenarios",
     });
-    assertType<FileScenarioAdapterOptions>({});
+    assertType<JsonScenarioStorageAdapterOptions>({});
     assertType<RuntimeOptions<DemoContract>>({
       directory: ".tmp/scenarios",
       adapter: demoAdapter,
@@ -336,7 +335,7 @@ describe("package surface", () => {
         [
           "--input-type=module",
           "-e",
-          `const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); const adapter = mod.createFileScenarioAdapter({}); const scenario = { id: process.env.DF_SCENARIO_ID, version: 1, createdAt: "2026-04-01T00:00:00.000Z", rules: [] }; if (adapter.describeScenarioLocation?.(scenario.id) !== process.env.DF_EXPECTED_SCENARIO_FILE) { throw new Error(\`Unexpected scenario location: \${adapter.describeScenarioLocation?.(scenario.id)}\`); } await adapter.saveScenario(scenario);`,
+          `const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); const adapter = new mod.JsonScenarioStorageAdapter({}); const scenario = { id: process.env.DF_SCENARIO_ID, version: 1, createdAt: "2026-04-01T00:00:00.000Z", rules: [] }; if (adapter.describeScenarioLocation?.(scenario.id) !== process.env.DF_EXPECTED_SCENARIO_FILE) { throw new Error(\`Unexpected scenario location: \${adapter.describeScenarioLocation?.(scenario.id)}\`); } await adapter.saveScenario(scenario);`,
         ],
         {
           cwd: rootDirectory,
@@ -371,7 +370,7 @@ describe("package surface", () => {
         [
           "--input-type=module",
           "-e",
-          "const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); mod.createFileScenarioAdapter({});",
+          "const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); new mod.JsonScenarioStorageAdapter({});",
         ],
         {
           cwd: fileURLToPath(new URL("../../../..", import.meta.url)),
@@ -412,7 +411,7 @@ describe("package surface", () => {
           [
             "--input-type=module",
             "-e",
-            "const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); mod.createFileScenarioAdapter({});",
+            "const mod = await import(process.env.DF_ENTRYPOINT_SPECIFIER); new mod.JsonScenarioStorageAdapter({});",
           ],
           {
             cwd: fileURLToPath(new URL("../../../..", import.meta.url)),
