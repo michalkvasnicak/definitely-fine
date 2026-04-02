@@ -1,0 +1,28 @@
+{
+  "name": "nextjs-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:packages": "pnpm --dir ../.. -r --filter nextjs-example^... build",
+    "dev": "pnpm build:packages && next dev --port 3006",
+    "build": "pnpm build:packages && next build",
+    "start": "next start --port 3006",
+    "typecheck": "pnpm build:packages && tsc --project tsconfig.json",
+    "test:e2e": "pnpm build:packages && playwright test"
+  },
+  "dependencies": {
+    "@definitely-fine/nextjs": "workspace:*",
+    "definitely-fine": "workspace:*",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@definitely-fine/playwright": "workspace:*",
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^22.19.15",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "typescript": "^5.9.3"
+  }
+}

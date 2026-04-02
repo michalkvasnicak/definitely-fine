@@ -61,11 +61,14 @@ export default defineConfig(
   {
     ignores: [
       "coverage/**",
+      "**/.next/**",
       "**/dist/**",
       "node_modules/**",
       ".changeset/**",
       ".husky/**",
+      "**/playwright-report/**",
       ".ralph/**",
+      "**/test-results/**",
     ],
   },
   js.configs.recommended,
