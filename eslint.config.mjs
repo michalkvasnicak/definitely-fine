@@ -4,6 +4,7 @@ import { defineConfig } from "eslint/config";
 import globals from "globals";
 import jsdoc from "eslint-plugin-jsdoc";
 import prettierPlugin from "eslint-plugin-prettier";
+import unusedImports from "eslint-plugin-unused-imports";
 import tseslint from "typescript-eslint";
 
 const UNUSED_VARS_RULE = [
@@ -82,10 +83,13 @@ export default defineConfig(
       "@eslint-community/eslint-comments": eslintComments,
       jsdoc,
       prettier: prettierPlugin,
+      "unused-imports": unusedImports,
     },
     rules: {
       "no-unused-vars": "off",
-      "@typescript-eslint/no-unused-vars": UNUSED_VARS_RULE,
+      "@typescript-eslint/no-unused-vars": "off",
+      "unused-imports/no-unused-imports": "error",
+      "unused-imports/no-unused-vars": UNUSED_VARS_RULE,
       "@eslint-community/eslint-comments/require-description": [
         "error",
         {

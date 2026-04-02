@@ -23,6 +23,29 @@ function lintSnippetWithArgs(
   );
 }
 
+function lintSnippetJsonWithArgs(
+  filePath: string,
+  extraArgs: string[],
+  sourceText: string,
+) {
+  const result = lintSnippetWithArgs(
+    filePath,
+    [...extraArgs, "--format", "json"],
+    sourceText,
+  );
+
+  const json: Array<{
+    errorCount: number;
+    messages: Array<{ ruleId: string | null }>;
+    output?: string;
+  }> = JSON.parse(result.stdout);
+
+  return {
+    ...result,
+    json,
+  };
+}
+
 describe("eslint config", () => {
   it("allows _-prefixed unused bindings in js and ts files", () => {
     const sourceText =
@@ -42,6 +65,148 @@ describe("eslint config", () => {
 
     expect(jsResult.status, jsResult.stdout + jsResult.stderr).toBe(0);
     expect(tsResult.status, tsResult.stdout + tsResult.stderr).toBe(0);
+  });
+
+  it("reports unused local declarations in js and ts files", () => {
+    const sourceText =
+      [
+        "/**",
+        " * Documents the unused local demo.",
+        " */",
+        "export function demo(used) {",
+        "  const local = 1;",
+        "",
+        "  return used;",
+        "}",
+      ].join("\n") + "\n";
+
+    const jsResult = lintSnippet("sample.js", sourceText);
+    const tsResult = lintSnippet("sample.ts", sourceText);
+
+    expect(jsResult.status).toBe(1);
+    expect(jsResult.stdout + jsResult.stderr).toContain(
+      "unused-imports/no-unused-vars",
+    );
+    expect(tsResult.status).toBe(1);
+    expect(tsResult.stdout + tsResult.stderr).toContain(
+      "unused-imports/no-unused-vars",
+    );
+  });
+
+  it("reports unused import specifiers in js and ts files", () => {
+    const sourceText =
+      [
+        'import { readFileSync, writeFileSync } from "node:fs";',
+        "",
+        "/**",
+        " * Documents the unused import demo.",
+        " */",
+        "export function demo() {",
+        '  return typeof readFileSync === "function";',
+        "}",
+      ].join("\n") + "\n";
+
+    const jsResult = lintSnippet("sample.js", sourceText);
+    const tsResult = lintSnippet("sample.ts", sourceText);
+
+    expect(jsResult.status).toBe(1);
+    expect(jsResult.stdout + jsResult.stderr).toContain(
+      "unused-imports/no-unused-imports",
+    );
+    expect(tsResult.status).toBe(1);
+    expect(tsResult.stdout + tsResult.stderr).toContain(
+      "unused-imports/no-unused-imports",
+    );
+  });
+
+  it("autofixes unused import specifiers", () => {
+    const sourceText =
+      [
+        'import { readFileSync, writeFileSync } from "node:fs";',
+        "",
+        "/**",
+        " * Documents the unused import demo.",
+        " */",
+        "export function demo() {",
+        '  return typeof readFileSync === "function";',
+        "}",
+      ].join("\n") + "\n";
+
+    const jsResult = lintSnippetJsonWithArgs(
+      "sample.js",
+      ["--fix-dry-run"],
+      sourceText,
+    );
+    const tsResult = lintSnippetJsonWithArgs(
+      "sample.ts",
+      ["--fix-dry-run"],
+      sourceText,
+    );
+
+    expect(jsResult.status, jsResult.stderr).toBe(0);
+    expect(jsResult.json[0]?.output).toBe(
+      [
+        'import { readFileSync } from "node:fs";',
+        "",
+        "/**",
+        " * Documents the unused import demo.",
+        " */",
+        "export function demo() {",
+        '  return typeof readFileSync === "function";',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(tsResult.status, tsResult.stderr).toBe(0);
+    expect(tsResult.json[0]?.output).toBe(
+      [
+        'import { readFileSync } from "node:fs";',
+        "",
+        "/**",
+        " * Documents the unused import demo.",
+        " */",
+        "export function demo() {",
+        '  return typeof readFileSync === "function";',
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("still reports unused local declarations after fix passes", () => {
+    const sourceText =
+      [
+        "/**",
+        " * Documents the unused local demo.",
+        " */",
+        "export function demo(used) {",
+        "  const local = 1;",
+        "",
+        "  return used;",
+        "}",
+      ].join("\n") + "\n";
+
+    const jsResult = lintSnippetJsonWithArgs(
+      "sample.js",
+      ["--fix-dry-run"],
+      sourceText,
+    );
+    const tsResult = lintSnippetJsonWithArgs(
+      "sample.ts",
+      ["--fix-dry-run"],
+      sourceText,
+    );
+
+    expect(jsResult.status).toBe(1);
+    expect(jsResult.json[0]?.messages[0]?.ruleId).toBe(
+      "unused-imports/no-unused-vars",
+    );
+    expect(jsResult.json[0]?.output).toBeUndefined();
+    expect(tsResult.status).toBe(1);
+    expect(tsResult.json[0]?.messages[0]?.ruleId).toBe(
+      "unused-imports/no-unused-vars",
+    );
+    expect(tsResult.json[0]?.output).toBeUndefined();
   });
 
   it("rejects void underscore statements", () => {
