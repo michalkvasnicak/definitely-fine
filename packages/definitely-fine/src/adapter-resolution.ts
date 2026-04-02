@@ -1,14 +1,16 @@
 import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
 
+import { RuntimeConfigurationError } from "./runtime-errors.js";
+
 type ScenarioStorageSelectionInput = {
   /**
    * Explicit storage adapter to use for scenario persistence.
    */
-  adapter?: IScenarioStorageAdapter;
+  adapter?: IScenarioStorageAdapter | undefined;
   /**
    * Filesystem directory to use when resolving the built-in storage adapter.
    */
-  directory?: string;
+  directory?: string | undefined;
 };
 
 /**
@@ -25,10 +27,6 @@ export type ScenarioStorageSelection =
        * Adapter chosen for persistence operations.
        */
       adapter: IScenarioStorageAdapter;
-      /**
-       * Optional directory preserved alongside the adapter selection.
-       */
-      directory?: string;
     }
   | {
       /**
@@ -42,9 +40,9 @@ export type ScenarioStorageSelection =
     }
   | {
       /**
-       * Marks the selection as missing required storage configuration.
+       * Marks the selection as the built-in default adapter.
        */
-      kind: "missing";
+      kind: "default";
     };
 
 /**
@@ -54,13 +52,16 @@ export type ScenarioStorageSelection =
 export function resolveScenarioStorageSelection(
   options: ScenarioStorageSelectionInput,
 ): ScenarioStorageSelection {
+  if (options.adapter !== undefined && options.directory !== undefined) {
+    throw new RuntimeConfigurationError(
+      "A storage adapter and directory cannot be used together.",
+    );
+  }
+
   if (options.adapter) {
     return {
       kind: "adapter",
       adapter: options.adapter,
-      ...(options.directory === undefined
-        ? {}
-        : { directory: options.directory }),
     };
   }
 
@@ -71,5 +72,5 @@ export function resolveScenarioStorageSelection(
     };
   }
 
-  return { kind: "missing" };
+  return { kind: "default" };
 }

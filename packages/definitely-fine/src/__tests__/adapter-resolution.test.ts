@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveScenarioStorageSelection } from "../adapter-resolution.js";
 import type { IScenarioStorageAdapter, SerializedScenario } from "../index.js";
+import { RuntimeConfigurationError } from "../runtime-errors.js";
 
 function createDemoAdapter(): IScenarioStorageAdapter {
   return {
@@ -14,18 +15,27 @@ function createDemoAdapter(): IScenarioStorageAdapter {
 }
 
 describe("adapter resolution", () => {
-  it("prefers an explicit adapter over directory metadata", () => {
+  it("rejects mixed adapter and directory configuration", () => {
     const adapter = createDemoAdapter();
 
-    expect(
+    expect(() => {
       resolveScenarioStorageSelection({
         adapter,
         directory: ".tmp/scenarios",
-      }),
-    ).toEqual({
+      });
+    }).toThrowError(
+      new RuntimeConfigurationError(
+        "A storage adapter and directory cannot be used together.",
+      ),
+    );
+  });
+
+  it("prefers an explicit adapter when one is provided", () => {
+    const adapter = createDemoAdapter();
+
+    expect(resolveScenarioStorageSelection({ adapter })).toEqual({
       kind: "adapter",
       adapter,
-      directory: ".tmp/scenarios",
     });
   });
 
@@ -38,9 +48,9 @@ describe("adapter resolution", () => {
     });
   });
 
-  it("reports missing storage configuration when neither selector is present", () => {
+  it("uses the built-in default adapter when neither selector is present", () => {
     expect(resolveScenarioStorageSelection({})).toEqual({
-      kind: "missing",
+      kind: "default",
     });
   });
 });

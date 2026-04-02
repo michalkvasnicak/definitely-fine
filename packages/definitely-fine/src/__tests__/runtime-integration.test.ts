@@ -127,7 +127,7 @@ describe("runtime integration", () => {
     };
 
     try {
-      const scenario = createScenario<DemoContract>({ adapter, directory });
+      const scenario = createScenario<DemoContract>({ adapter });
 
       scenario.fn("generateId").onCall(1).returns("generated-from-adapter");
 
@@ -149,7 +149,6 @@ describe("runtime integration", () => {
 
       const runtime = createRuntime<DemoContract>({
         adapter,
-        directory,
       });
       let generateIdCalls = 0;
 
@@ -181,7 +180,6 @@ describe("runtime integration", () => {
 
       const runtimeAfterDispose = createRuntime<DemoContract>({
         adapter,
-        directory,
       });
 
       const wrappedGenerateIdAfterDispose =

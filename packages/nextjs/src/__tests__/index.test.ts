@@ -284,7 +284,6 @@ describe("nextjs header helpers", () => {
 
       const runtime = core.createRuntime<DemoContract>({
         directory,
-        cache: { policy: "cache-forever" },
       });
       let generateIdCalls = 0;
 

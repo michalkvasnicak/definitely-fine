@@ -16,7 +16,6 @@ import { RuntimeErrorFactory } from "./services/impls/RuntimeErrorFactory.js";
 import { RuntimeScenarioCacheService } from "./services/impls/RuntimeScenarioCacheService.js";
 import { RuntimeScenarioLoaderService } from "./services/impls/RuntimeScenarioLoaderService.js";
 import { ScenarioBuilderService } from "./services/impls/ScenarioBuilderService.js";
-import { RuntimeConfigurationError } from "./runtime-errors.js";
 import {
   createWrappedAsyncFunction,
   createWrappedService,
@@ -106,13 +105,23 @@ export type {
 export type ScenarioOptions =
   | {
       /**
+       * Omit storage options to use the built-in JSON adapter with its inferred default directory.
+       */
+      adapter?: never;
+      /**
+       * Omit storage options to use the built-in JSON adapter with its inferred default directory.
+       */
+      directory?: never;
+    }
+  | {
+      /**
        * Directory where the scenario should be saved.
        */
       directory: string;
       /**
-       * Optional custom adapter that overrides directory-based storage.
+       * Explicit adapters cannot be combined with a directory.
        */
-      adapter?: IScenarioStorageAdapter;
+      adapter?: never;
     }
   | {
       /**
@@ -120,9 +129,9 @@ export type ScenarioOptions =
        */
       adapter: IScenarioStorageAdapter;
       /**
-       * Optional directory forwarded to adapters that can use it.
+       * Explicit adapters cannot be combined with a directory.
        */
-      directory?: string;
+      directory?: never;
     };
 
 type RuntimeOptionsBase<TContract extends SutContract> = {
@@ -174,13 +183,23 @@ export type RuntimeOptions<TContract extends SutContract> =
     (
       | {
           /**
+           * Omit storage options to use the built-in JSON adapter with its inferred default directory.
+           */
+          adapter?: never;
+          /**
+           * Omit storage options to use the built-in JSON adapter with its inferred default directory.
+           */
+          directory?: never;
+        }
+      | {
+          /**
            * Directory where persisted scenarios should be loaded from.
            */
           directory: string;
           /**
-           * Optional custom adapter that overrides directory-based loading.
+           * Explicit adapters cannot be combined with a directory.
            */
-          adapter?: IScenarioStorageAdapter;
+          adapter?: never;
         }
       | {
           /**
@@ -188,28 +207,29 @@ export type RuntimeOptions<TContract extends SutContract> =
            */
           adapter: IScenarioStorageAdapter;
           /**
-           * Optional directory forwarded to adapters that can use it.
+           * Explicit adapters cannot be combined with a directory.
            */
-          directory?: string;
+          directory?: never;
         }
     );
 
 function resolveScenarioStorageAdapter(
-  options: ScenarioOptions,
+  options: ScenarioOptions = {},
 ): IScenarioStorageAdapter {
-  const storageSelection = resolveScenarioStorageSelection(options);
-
-  if (storageSelection.kind === "missing") {
-    throw new RuntimeConfigurationError(
-      "A scenario directory or scenario adapter is required.",
-    );
-  }
+  const storageSelection = resolveScenarioStorageSelection({
+    adapter: "adapter" in options ? options.adapter : undefined,
+    directory: "directory" in options ? options.directory : undefined,
+  });
 
   return storageSelection.kind === "adapter"
     ? storageSelection.adapter
-    : new JsonScenarioStorageAdapter({
-        directory: storageSelection.directory,
-      });
+    : new JsonScenarioStorageAdapter(
+        storageSelection.kind === "directory"
+          ? {
+              directory: storageSelection.directory,
+            }
+          : {},
+      );
 }
 
 /**
@@ -230,7 +250,7 @@ function resolveScenarioStorageAdapter(
  * ```
  */
 export function createScenario<TContract extends SutContract>(
-  options: ScenarioOptions,
+  options: ScenarioOptions = {},
 ): ScenarioBuilder<TContract> {
   const adapter = resolveScenarioStorageAdapter(options);
 
@@ -263,7 +283,7 @@ export function createScenario<TContract extends SutContract>(
  * ```
  */
 export function createRuntime<TContract extends SutContract>(
-  options: RuntimeOptions<TContract>,
+  options: RuntimeOptions<TContract> = {},
 ): Runtime<TContract> {
   if (options.enabled === false) {
     return {
@@ -288,20 +308,21 @@ export function createRuntime<TContract extends SutContract>(
     };
   }
 
-  const storageSelection = resolveScenarioStorageSelection(options);
-
-  if (storageSelection.kind === "missing") {
-    throw new RuntimeConfigurationError(
-      "A runtime directory or scenario adapter is required.",
-    );
-  }
+  const storageSelection = resolveScenarioStorageSelection({
+    adapter: "adapter" in options ? options.adapter : undefined,
+    directory: "directory" in options ? options.directory : undefined,
+  });
 
   const adapter =
     storageSelection.kind === "adapter"
       ? storageSelection.adapter
-      : new JsonScenarioStorageAdapter({
-          directory: storageSelection.directory,
-        });
+      : new JsonScenarioStorageAdapter(
+          storageSelection.kind === "directory"
+            ? {
+                directory: storageSelection.directory,
+              }
+            : {},
+        );
 
   const runtimeErrorFactory = new RuntimeErrorFactory(options.errorFactories);
   const cacheService = new RuntimeScenarioCacheService(options.cache);

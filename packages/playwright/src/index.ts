@@ -54,7 +54,6 @@ export type PlaywrightScenario<TContract extends SutContract> =
  * import { createScenario } from "@definitely-fine/playwright";
  *
  * const scenario = createScenario({
- *   directory: ".definitely-fine",
  *   headerName: "x-scenario-id",
  * });
  * ```
@@ -124,7 +123,6 @@ function createPlaywrightScenarioHelpers<TContract extends SutContract>(
  *
  * test("uses a scenario-backed page", async ({ browser }) => {
  *   const scenario = createScenario({
- *     directory: ".definitely-fine",
  *     headerName: "x-scenario-id",
  *   });
  *

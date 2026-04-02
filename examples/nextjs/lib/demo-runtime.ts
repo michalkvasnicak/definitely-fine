@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import { createRuntime, getRuntimeScenarioId } from "definitely-fine";
 
 export type DemoContract = {
@@ -18,15 +16,11 @@ export type CounterResult = {
   value: number;
 };
 
-export const demoScenarioDirectory = join(process.cwd(), "scenarios");
-
 const defaultCounterKey = "__default__";
 const apiCounterValues = new Map<string, number>();
 const actionCounterValues = new Map<string, number>();
 
-const runtime = createRuntime<DemoContract>({
-  directory: demoScenarioDirectory,
-});
+const runtime = createRuntime<DemoContract>();
 
 const counterService = runtime.wrapSyncService("counter", {
   incrementApi(): number {

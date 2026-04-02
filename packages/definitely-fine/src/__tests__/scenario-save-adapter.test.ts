@@ -52,7 +52,7 @@ describe("scenario save adapter behavior", () => {
     expect(adapter.deleteScenario).not.toHaveBeenCalled();
   });
 
-  it("prefers the explicit adapter for save and dispose even when a directory is also provided", async () => {
+  it("uses the explicit adapter for save and dispose without touching the filesystem", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -67,7 +67,7 @@ describe("scenario save adapter behavior", () => {
     };
 
     try {
-      const scenario = createScenario<DemoContract>({ adapter, directory });
+      const scenario = createScenario<DemoContract>({ adapter });
 
       scenario.fn("generateId").onCall(1).returns("generated-from-adapter");
 

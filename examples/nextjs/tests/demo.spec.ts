@@ -5,14 +5,13 @@ import {
   type PlaywrightScenario,
 } from "@definitely-fine/playwright";
 
-import { demoScenarioDirectory, type DemoContract } from "../lib/demo-runtime";
+import { type DemoContract } from "../lib/demo-runtime";
 
 const test = baseTest.extend<{
   counterScenario: PlaywrightScenario<DemoContract>;
 }>({
   counterScenario: async (_fixtures, use) => {
     const scenario = createScenario<DemoContract>({
-      directory: demoScenarioDirectory,
       headerName: DEFINITELY_FINE_SCENARIO_HEADER,
     });
 

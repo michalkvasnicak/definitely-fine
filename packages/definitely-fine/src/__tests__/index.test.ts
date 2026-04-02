@@ -117,7 +117,7 @@ describe("core public types", () => {
     expect(typeof createScenario).toBe("function");
     expect(typeof createRuntime).toBe("function");
     assertType<typeof JsonScenarioStorageAdapter>(JsonScenarioStorageAdapter);
-    assertType<(options: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
+    assertType<(options?: ScenarioOptions) => ScenarioBuilder<DemoContract>>(
       createScenario<DemoContract>,
     );
     assertType<typeof createRuntime>(createRuntime);
@@ -127,20 +127,27 @@ describe("core public types", () => {
         paymentDeclined: (input) => new Error(input.reason),
       },
     });
-    assertType<ScenarioOptions>({
-      directory: ".tmp/scenarios",
-      adapter: demoAdapter,
-    });
+    assertType<ScenarioOptions>({});
     assertType<ScenarioOptions>({ adapter: demoAdapter });
+    assertType<ScenarioOptions>({ directory: ".tmp/scenarios" });
     assertType<JsonScenarioStorageAdapterOptions>({
       directory: ".tmp/scenarios",
     });
     assertType<JsonScenarioStorageAdapterOptions>({});
-    assertType<RuntimeOptions<DemoContract>>({
+    assertType<RuntimeOptions<DemoContract>>({});
+    assertType<RuntimeOptions<DemoContract>>({ adapter: demoAdapter });
+    assertType<RuntimeOptions<DemoContract>>({ directory: ".tmp/scenarios" });
+
+    // @ts-expect-error adapter and directory cannot be used together.
+    const _invalidScenarioOptions: ScenarioOptions = {
       directory: ".tmp/scenarios",
       adapter: demoAdapter,
-    });
-    assertType<RuntimeOptions<DemoContract>>({ adapter: demoAdapter });
+    };
+    // @ts-expect-error adapter and directory cannot be used together.
+    const _invalidRuntimeOptions: RuntimeOptions<DemoContract> = {
+      directory: ".tmp/scenarios",
+      adapter: demoAdapter,
+    };
   });
 
   it("creates a synchronous scenario builder with a stable id", () => {
