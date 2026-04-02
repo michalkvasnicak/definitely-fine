@@ -1,6 +1,6 @@
 {
   "name": "@definitely-fine/nextjs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Next.js request and server action helpers for definitely-fine scenarios.",
   "keywords": [
     "testing",

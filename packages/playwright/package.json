@@ -1,6 +1,6 @@
 {
   "name": "@definitely-fine/playwright",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Playwright scenario helpers for definitely-fine browser-driven tests.",
   "keywords": [
     "testing",

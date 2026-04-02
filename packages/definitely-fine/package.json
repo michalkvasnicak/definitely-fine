@@ -1,6 +1,6 @@
 {
   "name": "definitely-fine",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Scenario-driven runtime interception toolkit for app and end-to-end tests.",
   "keywords": [
     "testing",
