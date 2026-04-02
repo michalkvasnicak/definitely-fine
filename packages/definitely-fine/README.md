@@ -1,8 +1,8 @@
 # definitely-fine
 
-`definitely-fine` is the core package for defining, saving, loading, and activating typed runtime scenarios.
+`definitely-fine` is the core package for defining, saving, loading, and activating typed runtime scenarios in application and end-to-end tests.
 
-It is useful when you want your tests to steer selected application behavior by contract, while the application still executes its normal code paths.
+It lets tests steer selected application behavior by contract while the application still executes its normal route handlers, actions, services, and business logic.
 
 ## Installation
 

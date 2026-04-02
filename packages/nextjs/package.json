@@ -1,7 +1,16 @@
 {
   "name": "@definitely-fine/nextjs",
   "version": "0.1.0",
-  "description": "Next.js adapter for definitely-fine.",
+  "description": "Next.js request and server action helpers for definitely-fine scenarios.",
+  "keywords": [
+    "testing",
+    "mocking",
+    "scenarios",
+    "nextjs",
+    "server-actions",
+    "route-handlers",
+    "interception"
+  ],
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -31,6 +40,15 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "homepage": "https://github.com/michalkvasnicak/definitely-fine#readme",
+  "bugs": {
+    "url": "https://github.com/michalkvasnicak/definitely-fine/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/michalkvasnicak/definitely-fine.git",
+    "directory": "packages/nextjs"
   },
   "publishConfig": {
     "access": "public"

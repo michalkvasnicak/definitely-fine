@@ -1,8 +1,8 @@
 # @definitely-fine/hono
 
-`@definitely-fine/hono` connects `definitely-fine` scenario context to Hono request handling.
+`@definitely-fine/hono` connects `definitely-fine` scenario context to Hono middleware and route handling.
 
-It reads a scenario id from a request header and runs Hono handlers or middleware inside that active scenario context.
+It reads a scenario id from a request header and runs Hono middleware or handlers inside the matching active scenario context.
 
 ## Installation
 
