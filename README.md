@@ -182,7 +182,7 @@ flowchart LR
   end
 
   subgraph S[App server process]
-    S1[@definitely-fine/nextjs or @definitely-fine/hono]
+    S1["@definitely-fine/nextjs or @definitely-fine/hono"]
     S2[runWithRuntimeScenarioContext]
     S3[definitely-fine runtime]
     S4[wrapped service or function]
