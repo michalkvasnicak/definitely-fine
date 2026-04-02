@@ -12,6 +12,7 @@
     "changeset": "changeset",
     "deadcode": "knip --strict",
     "deadcode:definitely-fine": "knip --workspace packages/definitely-fine --strict",
+    "deadcode:hono": "knip --workspace packages/hono --strict",
     "deadcode:nextjs": "knip --workspace packages/nextjs --strict",
     "deadcode:playwright": "knip --workspace packages/playwright --strict",
     "lint": "node --experimental-transform-types ./scripts/lint.ts",
@@ -22,9 +23,9 @@
     "release:publish": "changeset publish",
     "release:version": "changeset version",
     "test": "pnpm test:unit",
-    "test:examples:e2e": "pnpm --filter nextjs-example test:e2e",
+    "test:examples:e2e": "pnpm --filter nextjs-example --filter hono-example test:e2e",
     "test:eslint": "vitest run --project eslint --passWithNoTests",
-    "test:unit": "vitest run --project definitely-fine --project nextjs --project playwright --passWithNoTests",
+    "test:unit": "vitest run --project definitely-fine --project hono --project nextjs --project playwright --passWithNoTests",
     "typecheck": "pnpm -r --if-present typecheck"
   },
   "lint-staged": {

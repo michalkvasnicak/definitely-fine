@@ -1,0 +1,38 @@
+{
+  "name": "@definitely-fine/hono",
+  "version": "0.0.0",
+  "description": "Hono adapter for definitely-fine.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "definitely-fine": "workspace:*"
+  },
+  "devDependencies": {
+    "hono": "^4.10.1"
+  },
+  "peerDependencies": {
+    "hono": ">=4"
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm --dts --publint",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

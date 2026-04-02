@@ -1,0 +1,25 @@
+{
+  "name": "hono-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:packages": "pnpm --dir ../.. -r --filter hono-example^... build",
+    "dev": "pnpm build:packages && node --experimental-strip-types --watch src/index.ts",
+    "build": "pnpm build:packages && tsc --project tsconfig.json",
+    "start": "node --experimental-strip-types src/index.ts",
+    "typecheck": "pnpm build:packages && tsc --project tsconfig.json",
+    "test:e2e": "pnpm build:packages && playwright test"
+  },
+  "dependencies": {
+    "@definitely-fine/hono": "workspace:*",
+    "@hono/node-server": "^1.19.6",
+    "definitely-fine": "workspace:*",
+    "hono": "^4.10.1"
+  },
+  "devDependencies": {
+    "@definitely-fine/playwright": "workspace:*",
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^22.19.15",
+    "typescript": "^5.9.3"
+  }
+}

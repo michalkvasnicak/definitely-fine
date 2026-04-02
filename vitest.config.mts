@@ -5,6 +5,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@definitely-fine/hono": fileURLToPath(
+        new URL("./packages/hono/src/index.ts", import.meta.url),
+      ),
       "@definitely-fine/playwright": fileURLToPath(
         new URL("./packages/playwright/src/index.ts", import.meta.url),
       ),
@@ -20,6 +23,13 @@ export default defineConfig({
         test: {
           name: "definitely-fine",
           include: ["packages/definitely-fine/src/__tests__/**/*.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "hono",
+          include: ["packages/hono/src/__tests__/**/*.test.ts"],
         },
       },
       {
