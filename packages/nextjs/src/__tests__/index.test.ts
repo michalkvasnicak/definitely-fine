@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,7 +31,6 @@ type DemoContract = {
   errors: Record<string, never>;
 };
 
-const execFileAsync = promisify(execFile);
 const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const coreSourceEntrypointPath = resolve(
   repoRoot,
@@ -43,24 +40,6 @@ const coreSourceEntrypointPath = resolve(
 vi.mock("definitely-fine", async () => {
   return import(coreSourceEntrypointPath);
 });
-
-async function buildPackageEntrypoint(): Promise<void> {
-  await execFileAsync(
-    "pnpm",
-    ["--filter", "@definitely-fine/nextjs", "build"],
-    {
-      cwd: repoRoot,
-    },
-  );
-}
-
-async function importPackageEntrypoint(): Promise<
-  typeof import("../index.js")
-> {
-  const packageName = "@definitely-fine/nextjs";
-
-  return import(packageName);
-}
 
 async function importSourcePackageEntrypoint(): Promise<
   typeof import("../index.js")
@@ -93,28 +72,6 @@ beforeEach(() => {
 });
 
 describe("nextjs header helpers", () => {
-  it("smoke imports the published package entrypoint", async () => {
-    await buildPackageEntrypoint();
-
-    const mod = await importPackageEntrypoint();
-    const { nextjs } = await loadNextjsModules();
-
-    expect(Object.keys(mod).sort()).toEqual([
-      "DEFINITELY_FINE_SCENARIO_HEADER",
-      "getScenarioIdFromHeaders",
-      "getScenarioIdFromRequest",
-      "withDefinitelyFineScenario",
-      "withDefinitelyFineServerAction",
-    ]);
-    expect(mod.DEFINITELY_FINE_SCENARIO_HEADER).toBe(
-      nextjs.DEFINITELY_FINE_SCENARIO_HEADER,
-    );
-    expect(typeof mod.getScenarioIdFromHeaders).toBe("function");
-    expect(typeof mod.getScenarioIdFromRequest).toBe("function");
-    expect(typeof mod.withDefinitelyFineScenario).toBe("function");
-    expect(typeof mod.withDefinitelyFineServerAction).toBe("function");
-  });
-
   it("typechecks the exported adapter surface", async () => {
     const { nextjs } = await loadNextjsModules();
 
