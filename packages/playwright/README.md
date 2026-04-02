@@ -2,7 +2,7 @@
 
 `@definitely-fine/playwright` helps Playwright tests activate `definitely-fine` scenarios in browser-driven flows.
 
-It extends the core scenario builder with request headers plus helpers for creating browser contexts and pages that already send the active scenario id.
+It extends the core scenario builder with scenario header metadata plus helpers for creating browser contexts and pages that already send the active scenario id.
 
 ## Installation
 

@@ -1,8 +1,8 @@
 # @definitely-fine/nextjs
 
-`@definitely-fine/nextjs` connects `definitely-fine` scenario context to Next.js request handling.
+`@definitely-fine/nextjs` connects `definitely-fine` scenario context to Next.js route handlers and server actions.
 
-It reads a scenario id from a request header and runs route handlers or server actions inside that active scenario context.
+It reads a scenario id from a request header and runs server-side Next.js code inside the matching active scenario context.
 
 ## Installation
 

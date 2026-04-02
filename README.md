@@ -1,17 +1,17 @@
 # definitely-fine
 
-`definitely-fine` is a scenario-driven runtime interception toolkit for application and end-to-end tests.
+`definitely-fine` is a scenario-driven runtime interception toolkit for application, integration, and end-to-end tests.
 
 It lets you save a typed scenario as JSON, activate that scenario for a request or test run, and have selected functions or service methods return mocked values or throw expected errors without rewriting your app around a test-only transport layer.
 
 ## Packages
 
-| Package                                                          | Purpose                                                                                    |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`definitely-fine`](./packages/definitely-fine/README.md)        | Core scenario builder, persisted JSON storage, and runtime wrappers                        |
-| [`@definitely-fine/hono`](./packages/hono/README.md)             | Hono helpers for propagating scenario ids through middleware and route handlers            |
-| [`@definitely-fine/nextjs`](./packages/nextjs/README.md)         | Next.js helpers for propagating scenario ids through route handlers and server actions     |
-| [`@definitely-fine/playwright`](./packages/playwright/README.md) | Playwright helpers for creating browser contexts and pages with the active scenario header |
+| Package                                                          | Purpose                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [`definitely-fine`](./packages/definitely-fine/README.md)        | Core runtime, scenario builder, and persisted JSON storage for scenario-driven interception  |
+| [`@definitely-fine/hono`](./packages/hono/README.md)             | Hono middleware and handler helpers that activate scenarios from request headers             |
+| [`@definitely-fine/nextjs`](./packages/nextjs/README.md)         | Next.js route handler and server action helpers that activate scenarios from request headers |
+| [`@definitely-fine/playwright`](./packages/playwright/README.md) | Playwright helpers for creating scenario-aware browser contexts and pages                    |
 
 ## Important
 

@@ -1,7 +1,17 @@
 {
   "name": "definitely-fine",
   "version": "0.1.0",
-  "description": "Core utilities for the definitely-fine monorepo.",
+  "description": "Scenario-driven runtime interception toolkit for app and end-to-end tests.",
+  "keywords": [
+    "testing",
+    "mocking",
+    "fixtures",
+    "scenarios",
+    "interception",
+    "playwright",
+    "nextjs",
+    "hono"
+  ],
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -22,6 +32,15 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "homepage": "https://github.com/michalkvasnicak/definitely-fine#readme",
+  "bugs": {
+    "url": "https://github.com/michalkvasnicak/definitely-fine/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/michalkvasnicak/definitely-fine.git",
+    "directory": "packages/definitely-fine"
   },
   "publishConfig": {
     "access": "public"
