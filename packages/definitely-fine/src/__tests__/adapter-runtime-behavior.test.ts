@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createRuntime,
   createScenario,
+  runWithRuntimeScenarioContext,
   type SerializedScenario,
 } from "../index.js";
 
@@ -48,7 +49,6 @@ describe("adapter runtime behavior", () => {
     };
 
     const runtime = createRuntime<DemoContract>({
-      scenarioId: "adapter-scenario",
       adapter,
       cache: { policy: "cache-forever" },
     });
@@ -57,7 +57,11 @@ describe("adapter runtime behavior", () => {
       (prefix: string) => `${prefix}-fallback`,
     );
 
-    expect(wrappedGenerateId("cache")).toBe("generated-from-adapter");
+    expect(
+      runWithRuntimeScenarioContext({ scenarioId: "adapter-scenario" }, () => {
+        return wrappedGenerateId("cache");
+      }),
+    ).toBe("generated-from-adapter");
     expect(adapter.loadScenario).toHaveBeenCalledOnce();
     expect(adapter.loadScenario).toHaveBeenCalledWith("adapter-scenario");
     expect(adapter.saveScenario).not.toHaveBeenCalled();
@@ -105,24 +109,29 @@ describe("adapter runtime behavior", () => {
     try {
       vi.setSystemTime(new Date("2026-04-01T01:00:00.000Z"));
       const runtime = createRuntime<DemoContract>({
-        scenarioId: "adapter-reload",
         adapter,
         cache: { policy: "ttl", ttlMs: 1 },
       });
-
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
-        generateId,
-      );
-
-      vi.advanceTimersByTime(2);
 
       const wrappedGenerateId = runtime.wrapSyncFunction(
         "generateId",
         generateId,
       );
 
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: "adapter-reload" }, () => {
+          return wrappedGenerateId("cache");
+        }),
+      ).toBe("cache-fallback");
+
+      vi.advanceTimersByTime(2);
+
       expect(wrappedGenerateId).not.toBe(generateId);
-      expect(wrappedGenerateId("cache")).toBe("reloaded-from-adapter");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: "adapter-reload" }, () => {
+          return wrappedGenerateId("cache");
+        }),
+      ).toBe("reloaded-from-adapter");
       expect(adapter.loadScenario).toHaveBeenCalledTimes(2);
       expect(adapter.saveScenario).not.toHaveBeenCalled();
       expect(adapter.deleteScenario).not.toHaveBeenCalled();
@@ -143,7 +152,6 @@ describe("adapter runtime behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -152,7 +160,11 @@ describe("adapter runtime behavior", () => {
         (prefix: string) => `${prefix}-fallback`,
       );
 
-      expect(wrappedGenerateId("cache")).toBe("generated-1");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("cache");
+        }),
+      ).toBe("generated-1");
 
       await scenario.dispose();
     } finally {

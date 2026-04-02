@@ -61,7 +61,6 @@ describe("runtime integration", () => {
       await access(join(directory, `${scenario.id}.json`));
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -78,7 +77,11 @@ describe("runtime integration", () => {
         generateId,
       );
 
-      expect(wrappedGenerateId("order")).toBe("generated-from-file");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("generated-from-file");
       expect(wrappedGenerateId("order")).toBe("order-1");
       expect(generateIdCalls).toBe(1);
 
@@ -88,7 +91,6 @@ describe("runtime integration", () => {
       ).rejects.toThrow();
 
       const runtimeAfterDispose = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -148,7 +150,6 @@ describe("runtime integration", () => {
       expect(await readdir(directory)).toEqual([]);
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         adapter,
         directory,
         cache: { policy: "cache-forever" },
@@ -166,7 +167,11 @@ describe("runtime integration", () => {
         generateId,
       );
 
-      expect(wrappedGenerateId("order")).toBe("generated-from-adapter");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("generated-from-adapter");
       expect(wrappedGenerateId("order")).toBe("order-1");
       expect(generateIdCalls).toBe(1);
       expect(adapter.loadScenario).toHaveBeenCalledOnce();
@@ -178,7 +183,6 @@ describe("runtime integration", () => {
       expect(await readdir(directory)).toEqual([]);
 
       const runtimeAfterDispose = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         adapter,
         directory,
         cache: { policy: "cache-forever" },
@@ -187,7 +191,11 @@ describe("runtime integration", () => {
       const wrappedGenerateIdAfterDispose =
         runtimeAfterDispose.wrapSyncFunction("generateId", generateId);
 
-      expect(wrappedGenerateIdAfterDispose("order")).toBe("order-2");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateIdAfterDispose("order");
+        }),
+      ).toBe("order-2");
       expect(generateIdCalls).toBe(2);
       expect(adapter.loadScenario).toHaveBeenCalledTimes(2);
     } finally {
@@ -327,7 +335,7 @@ describe("runtime integration", () => {
     }
   });
 
-  it("keeps explicit runtime scenario ids ahead of conflicting ambient context", async () => {
+  it("uses the active ambient scenario when contexts conflict", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -344,7 +352,6 @@ describe("runtime integration", () => {
       await ambientScenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: explicitScenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -367,8 +374,8 @@ describe("runtime integration", () => {
         async () => {
           await Promise.resolve();
 
-          expect(wrappedGenerateId("order")).toBe("explicit-generate");
-          expect(wrappedMath.double({ value: 2 })).toBe(77);
+          expect(wrappedGenerateId("order")).toBe("ambient-generate");
+          expect(wrappedMath.double({ value: 2 })).toBe(88);
         },
       );
       expect(generateIdCalls).toBe(0);
@@ -395,7 +402,6 @@ describe("runtime integration", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
         errorFactories: {
@@ -432,26 +438,58 @@ describe("runtime integration", () => {
       );
       const wrappedMath = runtime.wrapSyncService("math", new MathService());
 
-      expect(wrappedGenerateId("order")).toBe("order-1");
-      expect(wrappedGenerateId("order")).toBe("generated-from-disk");
-      expect(wrappedGenerateId("order")).toBe("order-2");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("order-1");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("generated-from-disk");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("order-2");
       expect(generateIdCalls).toBe(2);
 
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
-      await expect(wrappedAuthorize({ amount: 10 })).rejects.toMatchObject({
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).rejects.toMatchObject({
         name: "PaymentDeclinedError",
         reason: "from-disk",
       });
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(2);
 
-      expect(wrappedMath.double({ value: 2 })).toBe(4);
-      expect(wrappedMath.double({ value: 2 })).toBe(99);
-      expect(wrappedMath.double({ value: 2 })).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(99);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(4);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }

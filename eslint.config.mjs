@@ -264,4 +264,10 @@ export default defineConfig(
       "max-lines": "off",
     },
   },
+  {
+    files: ["**/__tests__/**/*.{js,mjs,cjs,ts,mts,cts}"],
+    rules: {
+      "max-lines": "off",
+    },
+  },
 );

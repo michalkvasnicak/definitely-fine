@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   createRuntime,
   createScenario,
+  runWithRuntimeScenarioContext,
   type SerializedScenario,
 } from "../index.js";
 
@@ -94,7 +95,6 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         enabled: false,
-        scenarioId: "scenario-disabled",
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -133,21 +133,26 @@ describe("scenario persistence", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-cached`;
 
-      await writeFile(join(directory, `${scenario.id}.json`), "{not json");
-
-      const wrappedGenerateId = runtime.wrapSyncFunction(
-        "generateId",
-        generateId,
+      const wrappedGenerateId = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return runtime.wrapSyncFunction("generateId", generateId);
+        },
       );
 
+      await writeFile(join(directory, `${scenario.id}.json`), "{not json");
+
       expect(wrappedGenerateId).not.toBe(generateId);
-      expect(wrappedGenerateId("cache")).toBe("generated-1");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("cache");
+        }),
+      ).toBe("generated-1");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -165,7 +170,6 @@ describe("scenario persistence", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "ttl", ttlMs: 1 },
       });
@@ -175,7 +179,9 @@ describe("scenario persistence", () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
 
       expect(() =>
-        runtime.wrapSyncFunction("generateId", generateId),
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          runtime.wrapSyncFunction("generateId", generateId);
+        }),
       ).toThrowError(/persisted scenario data/i);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -189,15 +195,19 @@ describe("scenario persistence", () => {
 
     try {
       const runtime = createRuntime<DemoContract>({
-        scenarioId: "missing-scenario",
         directory,
         cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-missing`;
 
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
-        generateId,
+      const wrappedGenerateId = runWithRuntimeScenarioContext(
+        { scenarioId: "missing-scenario" },
+        () => {
+          return runtime.wrapSyncFunction("generateId", generateId);
+        },
       );
+
+      expect(wrappedGenerateId("missing")).toBe("missing-missing");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -210,21 +220,31 @@ describe("scenario persistence", () => {
 
     try {
       const runtime = createRuntime<DemoContract>({
-        scenarioId: "missing-forever",
         directory,
         cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-missing-forever`;
 
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
-        generateId,
+      const wrappedGenerateId = runWithRuntimeScenarioContext(
+        { scenarioId: "missing-forever" },
+        () => {
+          return runtime.wrapSyncFunction("generateId", generateId);
+        },
       );
+
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: "missing-forever" }, () => {
+          return wrappedGenerateId("missing");
+        }),
+      ).toBe("missing-missing-forever");
 
       await writePersistedScenario(directory, "missing-forever");
 
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
-        generateId,
-      );
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: "missing-forever" }, () => {
+          return wrappedGenerateId("missing");
+        }),
+      ).toBe("missing-missing-forever");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -237,21 +257,31 @@ describe("scenario persistence", () => {
 
     try {
       const runtime = createRuntime<DemoContract>({
-        scenarioId: "missing-ttl",
         directory,
         cache: { policy: "ttl", ttlMs: 1 },
       });
       const generateId = (prefix: string) => `${prefix}-missing-ttl`;
 
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
-        generateId,
+      const wrappedGenerateId = runWithRuntimeScenarioContext(
+        { scenarioId: "missing-ttl" },
+        () => {
+          return runtime.wrapSyncFunction("generateId", generateId);
+        },
       );
+
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: "missing-ttl" }, () => {
+          return wrappedGenerateId("missing");
+        }),
+      ).toBe("missing-missing-ttl");
 
       await writeFile(join(directory, "missing-ttl.json"), "{not json");
       await new Promise((resolve) => setTimeout(resolve, 5));
 
       expect(() =>
-        runtime.wrapSyncFunction("generateId", generateId),
+        runWithRuntimeScenarioContext({ scenarioId: "missing-ttl" }, () => {
+          wrappedGenerateId("missing");
+        }),
       ).toThrowError(/persisted scenario data/i);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -265,26 +295,39 @@ describe("scenario persistence", () => {
 
     try {
       const runtime = createRuntime<DemoContract>({
-        scenarioId: "missing-ttl-valid",
         directory,
         cache: { policy: "ttl", ttlMs: 1 },
       });
       const generateId = (prefix: string) => `${prefix}-missing-ttl-valid`;
 
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
-        generateId,
+      const wrappedGenerateId = runWithRuntimeScenarioContext(
+        { scenarioId: "missing-ttl-valid" },
+        () => {
+          return runtime.wrapSyncFunction("generateId", generateId);
+        },
       );
+
+      expect(
+        runWithRuntimeScenarioContext(
+          { scenarioId: "missing-ttl-valid" },
+          () => {
+            return wrappedGenerateId("missing");
+          },
+        ),
+      ).toBe("missing-missing-ttl-valid");
 
       await writePersistedScenario(directory, "missing-ttl-valid");
       await new Promise((resolve) => setTimeout(resolve, 5));
 
-      const wrappedGenerateId = runtime.wrapSyncFunction(
-        "generateId",
-        generateId,
-      );
-
       expect(wrappedGenerateId).not.toBe(generateId);
-      expect(wrappedGenerateId("cache")).toBe("generated-1");
+      expect(
+        runWithRuntimeScenarioContext(
+          { scenarioId: "missing-ttl-valid" },
+          () => {
+            return wrappedGenerateId("cache");
+          },
+        ),
+      ).toBe("generated-1");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -302,27 +345,41 @@ describe("scenario persistence", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "ttl", ttlMs: 1 },
       });
-      const wrappedMath = runtime.wrapSyncService("math", new MathService());
+      const wrappedMath = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return runtime.wrapSyncService("math", new MathService());
+        },
+      );
       const wrappedDouble = wrappedMath.double;
       const scenarioPath = join(directory, `${scenario.id}.json`);
 
-      expect(wrappedDouble({ value: 2 })).toBe(99);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(99);
 
       await scenario.dispose();
       await new Promise((resolve) => setTimeout(resolve, 5));
 
-      expect(wrappedDouble({ value: 2 })).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(4);
 
       await writeFile(scenarioPath, "{not json");
       await new Promise((resolve) => setTimeout(resolve, 5));
 
-      expect(() => wrappedDouble({ value: 2 })).toThrowError(
-        /persisted scenario data/i,
-      );
+      expect(() =>
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          wrappedDouble({ value: 2 });
+        }),
+      ).toThrowError(/persisted scenario data/i);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -343,7 +400,6 @@ describe("scenario persistence", () => {
 
       const runtime = createRuntime<DemoContract>({
         enabled: false,
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "ttl", ttlMs: 1 },
       });
@@ -477,12 +533,18 @@ describe("scenario persistence", () => {
         JSON.stringify({ id: "scenario-invalid", version: 1 }),
       );
 
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+
       expect(() =>
-        createRuntime<DemoContract>({
-          scenarioId: "scenario-invalid",
-          directory,
-          cache: { policy: "cache-forever" },
-        }),
+        runWithRuntimeScenarioContext(
+          { scenarioId: "scenario-invalid" },
+          () => {
+            runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
+          },
+        ),
       ).toThrowError(/persisted scenario data/i);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -511,12 +573,18 @@ describe("scenario persistence", () => {
         }),
       );
 
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+
       expect(() =>
-        createRuntime<DemoContract>({
-          scenarioId: "scenario-invalid-rule",
-          directory,
-          cache: { policy: "cache-forever" },
-        }),
+        runWithRuntimeScenarioContext(
+          { scenarioId: "scenario-invalid-rule" },
+          () => {
+            runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
+          },
+        ),
       ).toThrowError(/persisted scenario data/i);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -539,12 +607,18 @@ describe("scenario persistence", () => {
         }),
       );
 
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+      });
+
       expect(() =>
-        createRuntime<DemoContract>({
-          scenarioId: "scenario-mismatch",
-          directory,
-          cache: { policy: "cache-forever" },
-        }),
+        runWithRuntimeScenarioContext(
+          { scenarioId: "scenario-mismatch" },
+          () => {
+            runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
+          },
+        ),
       ).toThrowError(/persisted scenario data/i);
     } finally {
       await rm(directory, { force: true, recursive: true });

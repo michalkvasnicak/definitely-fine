@@ -122,7 +122,6 @@ describe("core public types", () => {
     );
     assertType<typeof createRuntime>(createRuntime);
     assertType<RuntimeOptions<DemoContract>>({
-      scenarioId: "scenario-1",
       directory: ".tmp/scenarios",
       cache: { policy: "cache-forever" },
       errorFactories: {
@@ -188,7 +187,6 @@ describe("core public types", () => {
 
   it("preserves typed sync and async function wrapper names and signatures", () => {
     const runtime = createRuntime<DemoContract>({
-      scenarioId: "scenario-1",
       directory: ".tmp/scenarios",
       cache: { policy: "cache-forever" },
     });

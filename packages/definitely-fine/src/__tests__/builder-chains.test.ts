@@ -7,6 +7,7 @@ import { assertType, describe, expect, it } from "vitest";
 import {
   createScenario,
   createRuntime,
+  runWithRuntimeScenarioContext,
   type ScenarioBuilder,
   type SerializedScenario,
 } from "../index.js";
@@ -180,12 +181,15 @@ describe("builder chains", () => {
       await scenario.save();
       await removePersistedFactoryInput(directory, scenario.id, 7);
 
+      const runtime = createRuntime<DemoContract>({
+        directory,
+        cache: { policy: "cache-forever" },
+        errorFactories: demoErrorFactories,
+      });
+
       expect(() =>
-        createRuntime<DemoContract>({
-          scenarioId: scenario.id,
-          directory,
-          cache: { policy: "cache-forever" },
-          errorFactories: demoErrorFactories,
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          runtime.wrapSyncFunction("generateId", (prefix: string) => prefix);
         }),
       ).toThrowError(
         `Invalid persisted scenario data in ${join(directory, `${scenario.id}.json`)}.`,
@@ -210,7 +214,6 @@ describe("builder chains", () => {
       await removePersistedFactoryInput(directory, scenario.id, 8);
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
         errorFactories: demoErrorFactories,
@@ -229,7 +232,11 @@ describe("builder chains", () => {
       );
 
       expect(wrappedGenerateId).not.toBe(generateId);
-      expect(wrappedGenerateId("item")).toBe("item-ok-1");
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedGenerateId("item");
+        }),
+      ).toBe("item-ok-1");
       expect(invocationCount).toBe(1);
     } finally {
       await rm(directory, { force: true, recursive: true });

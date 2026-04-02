@@ -31,7 +31,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -49,17 +48,26 @@ describe("runtime service wrappers async behavior", () => {
         authorize,
       );
 
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
 
-      const secondCall = wrappedAuthorize({ amount: 10 });
+      const secondCall = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return wrappedAuthorize({ amount: 10 });
+        },
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
       await expect(secondCall).resolves.toEqual({ ok: true });
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -80,7 +88,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -99,17 +106,26 @@ describe("runtime service wrappers async behavior", () => {
 
       const wrappedPayments = runtime.wrapAsyncService("payments", payments);
 
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
 
-      const secondCall = wrappedPayments.authorize({ amount: 10 });
+      const secondCall = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        },
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
       await expect(secondCall).resolves.toEqual({ ok: true });
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -130,7 +146,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -148,7 +163,12 @@ describe("runtime service wrappers async behavior", () => {
         authorize,
       );
 
-      const firstCall = wrappedAuthorize({ amount: 10 });
+      const firstCall = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return wrappedAuthorize({ amount: 10 });
+        },
+      );
 
       expect(firstCall).toBeInstanceOf(Promise);
       await expect(firstCall).resolves.toEqual({ ok: true });
@@ -172,7 +192,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -191,7 +210,12 @@ describe("runtime service wrappers async behavior", () => {
 
       const wrappedPayments = runtime.wrapAsyncService("payments", payments);
 
-      const firstCall = wrappedPayments.authorize({ amount: 10 });
+      const firstCall = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        },
+      );
 
       expect(firstCall).toBeInstanceOf(Promise);
       await expect(firstCall).resolves.toEqual({ ok: true });
@@ -289,7 +313,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -324,15 +347,21 @@ describe("runtime service wrappers async behavior", () => {
       );
       const wrappedPayments = runtime.wrapAsyncService("payments", payments);
 
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
-      await expect(wrappedPayments.authorize({ amount: 10 })).rejects.toThrow(
-        "blocked",
-      );
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).rejects.toThrow("blocked");
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(directCalls).toBe(2);
       expect(serviceCalls).toBe(0);
     } finally {
@@ -356,7 +385,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
         errorFactories: demoErrorFactories,
@@ -378,11 +406,18 @@ describe("runtime service wrappers async behavior", () => {
 
       const wrappedPayments = runtime.wrapAsyncService("payments", payments);
 
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
 
-      const secondCall = wrappedPayments.authorize({ amount: 10 });
+      const secondCall = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        },
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
 
@@ -394,9 +429,11 @@ describe("runtime service wrappers async behavior", () => {
         expect(error).toMatchObject({ reason: "async-blocked" });
       }
 
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -419,7 +456,6 @@ describe("runtime service wrappers async behavior", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -440,11 +476,18 @@ describe("runtime service wrappers async behavior", () => {
 
       const wrappedPayments = runtime.wrapAsyncService("payments", payments);
 
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
 
-      const secondCall = wrappedPayments.authorize({ amount: 10 });
+      const secondCall = runWithRuntimeScenarioContext(
+        { scenarioId: scenario.id },
+        () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        },
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
 
@@ -458,9 +501,11 @@ describe("runtime service wrappers async behavior", () => {
         });
       }
 
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });

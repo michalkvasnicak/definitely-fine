@@ -10,6 +10,17 @@ import type {
   UnknownFunction,
 } from "./types.js";
 
+type RuntimeScenarioResolution = {
+  /**
+   * Currently active runtime scenario id from async context.
+   */
+  scenarioId: string | undefined;
+  /**
+   * Persisted scenario loaded for the active scenario id.
+   */
+  scenario: SerializedScenario | undefined;
+};
+
 type WrappedFunctionOptions = {
   /**
    * Counter scope used to track call numbers for the wrapped target.
@@ -20,15 +31,9 @@ type WrappedFunctionOptions = {
    */
   target: SerializedTarget;
   /**
-   * Reads the currently active scenario id from runtime context.
+   * Resolves the current runtime scenario from async context and cache.
    */
-  resolveScenarioId: () => string | undefined;
-  /**
-   * Loads the persisted scenario for the active scenario id.
-   */
-  loadRuntimeScenario: (
-    scenarioId: string | undefined,
-  ) => SerializedScenario | undefined;
+  resolveRuntimeScenario: () => RuntimeScenarioResolution;
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
@@ -62,44 +67,21 @@ export function createRuntimeWrappedFunction<
    */
   target: SerializedTarget;
   /**
-   * Indicates whether the runtime is pinned to one scenario id.
+   * Resolves the current runtime scenario from async context and cache.
    */
-  hasStaticScenarioId: boolean;
-  /**
-   * Reads the current runtime scenario id.
-   */
-  resolveScenarioId: () => string | undefined;
+  resolveRuntimeScenario: () => RuntimeScenarioResolution;
   /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
   createFactoryError: (factoryName: string, input: unknown) => Error;
-  /**
-   * Loads the persisted scenario for the active id when interception is enabled.
-   */
-  loadRuntimeScenario:
-    | ((scenarioId: string | undefined) => SerializedScenario | undefined)
-    | undefined;
 }): TFunction {
-  const scenarioId = options.resolveScenarioId();
-  const scenario = options.loadRuntimeScenario?.(scenarioId);
-
-  if (!options.loadRuntimeScenario) {
-    return options.implementation;
-  }
-
-  if (
-    options.hasStaticScenarioId &&
-    (!scenario || !hasScenarioRuleForTarget(scenario, options.target))
-  ) {
-    return options.implementation;
-  }
+  options.resolveRuntimeScenario();
 
   return options.createWrapper(options.implementation, {
     counterScope: options.counterScope,
     target: options.target,
-    resolveScenarioId: options.resolveScenarioId,
+    resolveRuntimeScenario: options.resolveRuntimeScenario,
     createFactoryError: options.createFactoryError,
-    loadRuntimeScenario: options.loadRuntimeScenario,
   });
 }
 
@@ -113,13 +95,11 @@ export function createWrappedSyncFunction<TFunction extends UnknownFunction>(
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const scenarioId = options.resolveScenarioId();
+      const { scenario, scenarioId } = options.resolveRuntimeScenario();
 
       if (!scenarioId) {
         return Reflect.apply(target, thisArg, args);
       }
-
-      const scenario = options.loadRuntimeScenario(scenarioId);
 
       if (scenario && hasScenarioRuleForTarget(scenario, options.target)) {
         const match = resolveRuntimeRuleMatch({
@@ -160,13 +140,11 @@ export function createWrappedAsyncFunction<TFunction extends UnknownFunction>(
 ): TFunction {
   return new Proxy(implementation, {
     apply(target, thisArg, args) {
-      const scenarioId = options.resolveScenarioId();
+      const { scenario, scenarioId } = options.resolveRuntimeScenario();
 
       if (!scenarioId) {
         return Reflect.apply(target, thisArg, args);
       }
-
-      const scenario = options.loadRuntimeScenario(scenarioId);
 
       if (scenario && hasScenarioRuleForTarget(scenario, options.target)) {
         const match = resolveRuntimeRuleMatch({
@@ -230,31 +208,14 @@ export function createWrappedService<
    */
   service: string;
   /**
-   * Indicates whether the runtime is pinned to one scenario id.
-   */
-  hasStaticScenarioId: boolean;
-  /**
-   * Reads the current runtime scenario id.
-   */
-  resolveScenarioId: () => string | undefined;
-  /**
    * Creates typed errors for `throw-factory` scenario actions.
    */
   createFactoryError: (factoryName: string, input: unknown) => Error;
   /**
-   * Loads the persisted scenario for the active id when interception is enabled.
+   * Resolves the current runtime scenario from async context and cache.
    */
-  loadRuntimeScenario:
-    | ((scenarioId: string | undefined) => SerializedScenario | undefined)
-    | undefined;
+  resolveRuntimeScenario: () => RuntimeScenarioResolution;
 }): TService {
-  const loadRuntimeScenario = options.loadRuntimeScenario;
-  const scenario = loadRuntimeScenario?.(options.resolveScenarioId());
-
-  if (!loadRuntimeScenario || (options.hasStaticScenarioId && !scenario)) {
-    return options.implementation;
-  }
-
   const wrappedMethods = new Map<string, UnknownFunction>();
 
   return new Proxy(options.implementation, {
@@ -271,16 +232,6 @@ export function createWrappedService<
         service: options.service,
       };
 
-      if (
-        options.hasStaticScenarioId &&
-        !hasScenarioRuleForTarget(
-          loadRuntimeScenario(options.resolveScenarioId()),
-          targetRule,
-        )
-      ) {
-        return value;
-      }
-
       const wrappedMethod = wrappedMethods.get(property);
 
       if (wrappedMethod) {
@@ -291,11 +242,9 @@ export function createWrappedService<
         implementation: value.bind(options.implementation),
         createWrapper: options.createWrapper,
         counterScope: options.counterScope,
-        hasStaticScenarioId: options.hasStaticScenarioId,
-        resolveScenarioId: options.resolveScenarioId,
+        resolveRuntimeScenario: options.resolveRuntimeScenario,
         target: targetRule,
         createFactoryError: options.createFactoryError,
-        loadRuntimeScenario,
       });
 
       wrappedMethods.set(property, nextWrappedMethod);

@@ -14,7 +14,6 @@ import { type DemoContract } from "./runtime-wrap-service.fixtures.js";
 describe("runtime service wrappers", () => {
   it("preserves typed service wrapper names, method signatures, and service shape", () => {
     const runtime = createRuntime<DemoContract>({
-      scenarioId: "scenario-1",
       directory: ".tmp/scenarios",
       cache: { policy: "cache-forever" },
     });
@@ -102,7 +101,6 @@ describe("runtime service wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -123,9 +121,11 @@ describe("runtime service wrappers", () => {
       );
 
       expect(wrappedAuthorize).not.toBe(authorize);
-      await expect(wrappedAuthorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedAuthorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(1);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -204,7 +204,6 @@ describe("runtime service wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -222,9 +221,21 @@ describe("runtime service wrappers", () => {
         double,
       );
 
-      expect(wrappedDouble({ value: 2 })).toBe(4);
-      expect(wrappedDouble({ value: 2 })).toBe(99);
-      expect(wrappedDouble({ value: 2 })).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(99);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(4);
       expect(doubleCalls).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -245,7 +256,6 @@ describe("runtime service wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -268,10 +278,17 @@ describe("runtime service wrappers", () => {
 
       expect(wrappedPayments).not.toBe(payments);
       expect(wrappedPayments.authorize).not.toBe(payments.authorize);
-      expect(wrappedPayments.refund).toBe(payments.refund);
-      await expect(wrappedPayments.authorize({ amount: 10 })).resolves.toEqual({
-        ok: true,
-      });
+      expect(wrappedPayments.refund).not.toBe(payments.refund);
+      await expect(wrappedPayments.refund({ id: "refund-1" })).resolves.toEqual(
+        {
+          refunded: true,
+        },
+      );
+      await expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedPayments.authorize({ amount: 10 });
+        }),
+      ).resolves.toEqual({ ok: true });
       expect(authorizeCalls).toBe(1);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -290,7 +307,6 @@ describe("runtime service wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -311,10 +327,23 @@ describe("runtime service wrappers", () => {
 
       expect(wrappedMath).not.toBe(math);
       expect(wrappedMath.double).not.toBe(math.double);
-      expect(wrappedMath.triple).toBe(math.triple);
-      expect(wrappedMath.double({ value: 2 })).toBe(4);
-      expect(wrappedMath.double({ value: 2 })).toBe(99);
-      expect(wrappedMath.double({ value: 2 })).toBe(4);
+      expect(wrappedMath.triple).not.toBe(math.triple);
+      expect(wrappedMath.triple({ value: 2 })).toBe(6);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(99);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(4);
       expect(doubleCalls).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -333,7 +362,6 @@ describe("runtime service wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -364,9 +392,21 @@ describe("runtime service wrappers", () => {
       );
       const wrappedMath = runtime.wrapSyncService("math", math);
 
-      expect(wrappedDouble({ value: 2 })).toBe(4);
-      expect(wrappedMath.double({ value: 2 })).toBe(99);
-      expect(wrappedDouble({ value: 2 })).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(4);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedMath.double({ value: 2 });
+        }),
+      ).toBe(99);
+      expect(
+        runWithRuntimeScenarioContext({ scenarioId: scenario.id }, () => {
+          return wrappedDouble({ value: 2 });
+        }),
+      ).toBe(4);
       expect(directCalls).toBe(2);
       expect(serviceCalls).toBe(0);
     } finally {

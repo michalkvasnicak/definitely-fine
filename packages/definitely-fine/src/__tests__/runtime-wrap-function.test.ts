@@ -42,8 +42,12 @@ const demoErrorFactories = {
   },
 };
 
+function runWithScenario<T>(scenarioId: string, callback: () => T): T {
+  return runWithRuntimeScenarioContext({ scenarioId }, callback);
+}
+
 describe("runtime function wrappers", () => {
-  it("eagerly loads a saved scenario and keeps unmatched function wrappers transparent", async () => {
+  it("keeps unmatched function wrappers transparent when the active scenario has no matching rule", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -59,14 +63,22 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
       const generateId = (prefix: string) => `${prefix}-1`;
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
         generateId,
       );
+
+      expect(wrappedGenerateId).not.toBe(generateId);
+      expect(
+        runWithScenario(scenario.id, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("order-1");
+      expect(wrappedGenerateId("order")).toBe("order-1");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -84,7 +96,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -102,9 +113,21 @@ describe("runtime function wrappers", () => {
       );
 
       expect(wrappedGenerateId).not.toBe(generateId);
-      expect(wrappedGenerateId("order")).toBe("order-1");
-      expect(wrappedGenerateId("order")).toBe("generated-2");
-      expect(wrappedGenerateId("order")).toBe("order-2");
+      expect(
+        runWithScenario(scenario.id, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("order-1");
+      expect(
+        runWithScenario(scenario.id, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("generated-2");
+      expect(
+        runWithScenario(scenario.id, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("order-2");
       expect(invocationCount).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -123,7 +146,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -140,9 +162,15 @@ describe("runtime function wrappers", () => {
         generateId,
       );
 
-      expect(wrappedGenerateId("order")).toBe("order-1");
-      expect(() => wrappedGenerateId("order")).toThrowError("blocked");
-      expect(wrappedGenerateId("order")).toBe("order-2");
+      expect(
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toBe("order-1");
+      expect(() =>
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toThrowError("blocked");
+      expect(
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toBe("order-2");
       expect(invocationCount).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -164,7 +192,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
         errorFactories: demoErrorFactories,
@@ -182,17 +209,21 @@ describe("runtime function wrappers", () => {
         generateId,
       );
 
-      expect(wrappedGenerateId("order")).toBe("order-1");
+      expect(
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toBe("order-1");
 
       try {
-        wrappedGenerateId("order");
+        runWithScenario(scenario.id, () => wrappedGenerateId("order"));
         throw new Error("expected wrappedGenerateId to throw");
       } catch (error) {
         expect(error).toBeInstanceOf(PaymentDeclinedError);
         expect(error).toMatchObject({ reason: "sync-blocked" });
       }
 
-      expect(wrappedGenerateId("order")).toBe("order-2");
+      expect(
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toBe("order-2");
       expect(invocationCount).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -214,7 +245,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -231,10 +261,12 @@ describe("runtime function wrappers", () => {
         generateId,
       );
 
-      expect(wrappedGenerateId("order")).toBe("order-1");
+      expect(
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toBe("order-1");
 
       try {
-        wrappedGenerateId("order");
+        runWithScenario(scenario.id, () => wrappedGenerateId("order"));
         throw new Error("expected wrappedGenerateId to throw");
       } catch (error) {
         expect(error).toBeInstanceOf(RuntimeConfigurationError);
@@ -243,7 +275,9 @@ describe("runtime function wrappers", () => {
         });
       }
 
-      expect(wrappedGenerateId("order")).toBe("order-2");
+      expect(
+        runWithScenario(scenario.id, () => wrappedGenerateId("order")),
+      ).toBe("order-2");
       expect(invocationCount).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -262,7 +296,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -278,17 +311,23 @@ describe("runtime function wrappers", () => {
 
       expect(wrappedFetchId).not.toBe(fetchId);
 
-      const firstCall = wrappedFetchId("order");
+      const firstCall = runWithScenario(scenario.id, () =>
+        wrappedFetchId("order"),
+      );
 
       expect(firstCall).toBeInstanceOf(Promise);
       await expect(firstCall).resolves.toBe("order-1");
 
-      const secondCall = wrappedFetchId("order");
+      const secondCall = runWithScenario(scenario.id, () =>
+        wrappedFetchId("order"),
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
       await expect(secondCall).resolves.toBe("generated-async-2");
 
-      const thirdCall = wrappedFetchId("order");
+      const thirdCall = runWithScenario(scenario.id, () =>
+        wrappedFetchId("order"),
+      );
 
       expect(thirdCall).toBeInstanceOf(Promise);
       await expect(thirdCall).resolves.toBe("order-2");
@@ -310,7 +349,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -324,13 +362,19 @@ describe("runtime function wrappers", () => {
 
       const wrappedFetchId = runtime.wrapAsyncFunction("fetchId", fetchId);
 
-      await expect(wrappedFetchId("order")).resolves.toBe("order-1");
+      await expect(
+        runWithScenario(scenario.id, () => wrappedFetchId("order")),
+      ).resolves.toBe("order-1");
 
-      const secondCall = wrappedFetchId("order");
+      const secondCall = runWithScenario(scenario.id, () =>
+        wrappedFetchId("order"),
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
       await expect(secondCall).rejects.toThrowError("blocked async");
-      await expect(wrappedFetchId("order")).resolves.toBe("order-2");
+      await expect(
+        runWithScenario(scenario.id, () => wrappedFetchId("order")),
+      ).resolves.toBe("order-2");
       expect(invocationCount).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -349,7 +393,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -363,13 +406,19 @@ describe("runtime function wrappers", () => {
 
       const wrappedFetchId = runtime.wrapAsyncFunction("fetchId", fetchId);
 
-      await expect(wrappedFetchId("order")).resolves.toBe("order-1");
+      await expect(
+        runWithScenario(scenario.id, () => wrappedFetchId("order")),
+      ).resolves.toBe("order-1");
 
-      const secondCall = wrappedFetchId("order");
+      const secondCall = runWithScenario(scenario.id, () =>
+        wrappedFetchId("order"),
+      );
 
       expect(secondCall).toBeInstanceOf(Promise);
       await expect(secondCall).rejects.toThrowError("blocked promise");
-      await expect(wrappedFetchId("order")).resolves.toBe("order-2");
+      await expect(
+        runWithScenario(scenario.id, () => wrappedFetchId("order")),
+      ).resolves.toBe("order-2");
       expect(invocationCount).toBe(2);
     } finally {
       await rm(directory, { force: true, recursive: true });
@@ -388,7 +437,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -401,7 +449,9 @@ describe("runtime function wrappers", () => {
         "generateId",
         generateId,
       );
-      const firstCall = wrappedGenerateId("order");
+      const firstCall = runWithScenario(scenario.id, () =>
+        wrappedGenerateId("order"),
+      );
 
       expect(firstCall).not.toBeInstanceOf(Promise);
       expect(firstCall).toBe("generated-sync-1");
@@ -491,7 +541,7 @@ describe("runtime function wrappers", () => {
     }
   });
 
-  it("leaves unmatched standalone functions unwrapped", async () => {
+  it("keeps unmatched standalone functions behaviorally transparent", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "definitely-fine-scenario-"),
     );
@@ -507,7 +557,6 @@ describe("runtime function wrappers", () => {
       await scenario.save();
 
       const runtime = createRuntime<DemoContract>({
-        scenarioId: scenario.id,
         directory,
         cache: { policy: "cache-forever" },
       });
@@ -516,9 +565,17 @@ describe("runtime function wrappers", () => {
         return `${prefix}-unmatched`;
       }
 
-      expect(runtime.wrapSyncFunction("generateId", generateId)).toBe(
+      const wrappedGenerateId = runtime.wrapSyncFunction(
+        "generateId",
         generateId,
       );
+
+      expect(wrappedGenerateId).not.toBe(generateId);
+      expect(
+        runWithScenario(scenario.id, () => {
+          return wrappedGenerateId("order");
+        }),
+      ).toBe("order-unmatched");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
