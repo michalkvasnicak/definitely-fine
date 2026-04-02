@@ -361,7 +361,6 @@ describe("package surface", () => {
 
   it("fails fast for direct built entrypoint imports without node_modules ancestry", async () => {
     await resetBuiltPackageEntrypoint();
-
     const directEntrypointPath = join(packageRootDirectory, "dist", "index.js");
 
     await expect(

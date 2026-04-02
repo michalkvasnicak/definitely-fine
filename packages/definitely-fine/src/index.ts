@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 export {
   getRuntimeScenarioId,
   runWithRuntimeScenarioContext,
@@ -14,6 +12,7 @@ export type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioSto
 import { getRuntimeScenarioId } from "./runtime-scenario-context.js";
 import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
 import { JsonScenarioStorageAdapter } from "./services/impls/JsonScenarioStorageAdapter.js";
+import { ScenarioBuilderService } from "./services/impls/ScenarioBuilderService.js";
 import { createRuntimeTargetCounterScope } from "./runtime-matcher.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
 import { createFactoryErrorResolver } from "./runtime-factory-errors.js";
@@ -26,24 +25,14 @@ import {
 } from "./runtime-wrappers.js";
 import type {
   ContractFunction,
-  ContractErrorFactoryArguments,
-  ContractErrorFactoryName,
   ContractFunctionName,
-  ContractFunctionReturnValue,
   ContractServiceMethod,
   ContractServiceMethodName,
-  ContractServiceMethodReturnValue,
   ContractServiceName,
   ErrorFactoryRegistry,
   Runtime,
   RuntimeCacheOptions,
-  ScenarioActionBuilder,
   ScenarioBuilder,
-  ScenarioFunctionRuleBuilder,
-  ScenarioServiceMethodRuleBuilder,
-  ScenarioServiceRuleBuilder,
-  SerializedRule,
-  SerializedTarget,
   SutContract,
 } from "./types.js";
 import type { IScenarioStorageAdapter } from "./services/interfaces/IScenarioStorageAdapter.js";
@@ -212,17 +201,6 @@ export type RuntimeOptions<TContract extends SutContract> =
         }
     );
 
-type ScenarioBuilderContext<TContract extends SutContract> = {
-  /**
-   * Serialized rules accumulated for the in-progress scenario.
-   */
-  rules: SerializedRule[];
-  /**
-   * Active scenario builder instance exposed to fluent callbacks.
-   */
-  scenario: ScenarioBuilder<TContract> | undefined;
-};
-
 function resolveScenarioStorageAdapter(
   options: ScenarioOptions,
 ): IScenarioStorageAdapter {
@@ -239,149 +217,6 @@ function resolveScenarioStorageAdapter(
     : new JsonScenarioStorageAdapter({
         directory: storageSelection.directory,
       });
-}
-
-function isSameSerializedTarget(
-  left: SerializedTarget,
-  right: SerializedTarget,
-): boolean {
-  if (left.kind !== right.kind) {
-    return false;
-  }
-
-  if (left.kind === "function" && right.kind === "function") {
-    return left.function === right.function;
-  }
-
-  if (left.kind === "service-method" && right.kind === "service-method") {
-    return left.service === right.service && left.method === right.method;
-  }
-
-  return false;
-}
-
-function formatSerializedTarget(target: SerializedTarget): string {
-  if (target.kind === "function") {
-    return `function ${target.function}`;
-  }
-
-  return `service method ${target.service}.${target.method}`;
-}
-
-function createActionBuilder<TContract extends SutContract, TReturnValue>(
-  context: ScenarioBuilderContext<TContract>,
-  target: SerializedTarget,
-  callNumber: number,
-): ScenarioActionBuilder<TContract, TReturnValue> {
-  function pushRuleAndReturnBuilder(
-    action: SerializedRule["action"],
-  ): ScenarioBuilder<TContract> {
-    const duplicateRule = context.rules.find((rule) => {
-      return (
-        rule.callNumber === callNumber &&
-        isSameSerializedTarget(rule.target, target)
-      );
-    });
-
-    if (duplicateRule) {
-      throw new Error(
-        `Duplicate scenario rule for ${formatSerializedTarget(target)} on call ${callNumber}.`,
-      );
-    }
-
-    context.rules.push({ action, callNumber, target });
-
-    if (!context.scenario) {
-      throw new Error("scenario builder reference is not initialized");
-    }
-
-    return context.scenario;
-  }
-
-  return {
-    returns(value: TReturnValue): ScenarioBuilder<TContract> {
-      return pushRuleAndReturnBuilder({ kind: "return", value });
-    },
-    throwsMessage(message: string): ScenarioBuilder<TContract> {
-      return pushRuleAndReturnBuilder({ kind: "throw-message", message });
-    },
-    throwsFactory<TFactoryName extends ContractErrorFactoryName<TContract>>(
-      factory: TFactoryName,
-      ...args: ContractErrorFactoryArguments<TContract, TFactoryName>
-    ): ScenarioBuilder<TContract> {
-      const [input] = args;
-
-      return pushRuleAndReturnBuilder({
-        kind: "throw-factory",
-        factory,
-        input,
-      });
-    },
-  };
-}
-
-function createScenarioServiceMethodRuleBuilder<
-  TContract extends SutContract,
-  TServiceName extends ContractServiceName<TContract>,
-  TMethodName extends ContractServiceMethodName<TContract, TServiceName>,
->(
-  context: ScenarioBuilderContext<TContract>,
-  service: TServiceName,
-  method: TMethodName,
-): ScenarioServiceMethodRuleBuilder<TContract, TServiceName, TMethodName> {
-  return {
-    onCall(
-      callNumber: number,
-    ): ScenarioActionBuilder<
-      TContract,
-      ContractServiceMethodReturnValue<TContract, TServiceName, TMethodName>
-    > {
-      return createActionBuilder<
-        TContract,
-        ContractServiceMethodReturnValue<TContract, TServiceName, TMethodName>
-      >(context, { kind: "service-method", method, service }, callNumber);
-    },
-  };
-}
-
-function createScenarioServiceRuleBuilder<
-  TContract extends SutContract,
-  TServiceName extends ContractServiceName<TContract>,
->(
-  context: ScenarioBuilderContext<TContract>,
-  service: TServiceName,
-): ScenarioServiceRuleBuilder<TContract, TServiceName> {
-  return {
-    method<
-      TMethodName extends ContractServiceMethodName<TContract, TServiceName>,
-    >(
-      method: TMethodName,
-    ): ScenarioServiceMethodRuleBuilder<TContract, TServiceName, TMethodName> {
-      return createScenarioServiceMethodRuleBuilder(context, service, method);
-    },
-  };
-}
-
-function createScenarioFunctionRuleBuilder<
-  TContract extends SutContract,
-  TFunctionName extends ContractFunctionName<TContract>,
->(
-  context: ScenarioBuilderContext<TContract>,
-  fn: TFunctionName,
-): ScenarioFunctionRuleBuilder<TContract, TFunctionName> {
-  return {
-    onCall(
-      callNumber: number,
-    ): ScenarioActionBuilder<
-      TContract,
-      ContractFunctionReturnValue<TContract, TFunctionName>
-    > {
-      return createActionBuilder<
-        TContract,
-        ContractFunctionReturnValue<TContract, TFunctionName>
-      >(context, { kind: "function", function: fn }, callNumber);
-    },
-  };
 }
 
 /**
@@ -404,40 +239,9 @@ function createScenarioFunctionRuleBuilder<
 export function createScenario<TContract extends SutContract>(
   options: ScenarioOptions,
 ): ScenarioBuilder<TContract> {
-  const id = randomUUID();
-  const createdAt = new Date().toISOString();
   const adapter = resolveScenarioStorageAdapter(options);
-  const context: ScenarioBuilderContext<TContract> = {
-    rules: [],
-    scenario: undefined,
-  };
 
-  context.scenario = {
-    id,
-    service<TServiceName extends ContractServiceName<TContract>>(
-      service: TServiceName,
-    ): ScenarioServiceRuleBuilder<TContract, TServiceName> {
-      return createScenarioServiceRuleBuilder(context, service);
-    },
-    fn<TFunctionName extends ContractFunctionName<TContract>>(
-      fn: TFunctionName,
-    ): ScenarioFunctionRuleBuilder<TContract, TFunctionName> {
-      return createScenarioFunctionRuleBuilder(context, fn);
-    },
-    async save(): Promise<void> {
-      await adapter.saveScenario({
-        id,
-        version: 1,
-        createdAt,
-        rules: context.rules,
-      });
-    },
-    async dispose(): Promise<void> {
-      await adapter.deleteScenario(id);
-    },
-  };
-
-  return context.scenario;
+  return new ScenarioBuilderService<TContract>(adapter);
 }
 
 /**
