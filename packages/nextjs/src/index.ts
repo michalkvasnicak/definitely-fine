@@ -1,5 +1,4 @@
 import { runWithRuntimeScenarioContext } from "definitely-fine";
-import { headers } from "next/headers";
 
 /**
  * Header name used to carry the active definitely-fine scenario id.
@@ -91,6 +90,7 @@ export function withDefinitelyFineServerAction<
   return async function definitelyFineServerAction(
     ...args: TArgs
   ): Promise<Awaited<TResult>> {
+    const { headers } = await import("next/headers");
     const requestHeaders = await headers();
     const scenarioId = getScenarioIdFromHeaders(requestHeaders);
 
