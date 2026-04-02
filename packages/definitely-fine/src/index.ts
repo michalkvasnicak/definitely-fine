@@ -15,9 +15,9 @@ import { resolveScenarioStorageSelection } from "./adapter-resolution.js";
 import { JsonScenarioStorageAdapter } from "./services/impls/JsonScenarioStorageAdapter.js";
 import { RuntimeFactoryErrorService } from "./services/impls/RuntimeFactoryErrorService.js";
 import { RuntimeScenarioCacheService } from "./services/impls/RuntimeScenarioCacheService.js";
+import { RuntimeScenarioLoaderService } from "./services/impls/RuntimeScenarioLoaderService.js";
 import { ScenarioBuilderService } from "./services/impls/ScenarioBuilderService.js";
 import { RuntimeConfigurationError } from "./runtime-errors.js";
-import { createRuntimeScenarioLoader } from "./runtime-loader.js";
 import {
   createWrappedAsyncFunction,
   createWrappedService,
@@ -307,14 +307,14 @@ export function createRuntime<TContract extends SutContract>(
     options.errorFactories,
   );
   const cacheService = new RuntimeScenarioCacheService(options.cache);
-  const loadRuntimeScenario = createRuntimeScenarioLoader({
+  const runtimeScenarioLoaderService = new RuntimeScenarioLoaderService({
     adapter,
     cacheService,
   });
   function resolveRuntimeScenario() {
     const scenarioId = getRuntimeScenarioId();
 
-    return loadRuntimeScenario(scenarioId);
+    return runtimeScenarioLoaderService.load(scenarioId);
   }
 
   return {
